@@ -256,11 +256,35 @@ async function loadCallHistory(){
  });
 }
 $('refreshCalls').onclick=loadCallHistory;
+async function loadIceConfiguration(){
+ const fallback=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}];
+ try{
+  const {data,error}=await sb.functions.invoke('rtc-ice-config',{body:{}});
+  if(error)throw error;
+  const servers=Array.isArray(data?.iceServers)&&data.iceServers.length?data.iceServers:fallback;
+  window.ratelTurnConfigured=!!data?.turnConfigured;
+  return servers;
+ }catch(error){console.warn('TURN configuration unavailable',error);window.ratelTurnConfigured=false;return fallback}
+}
 async function setupPeer(callId,isCaller,video){
- remoteIceQueue=[];pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ remoteIceQueue=[];const iceServers=await loadIceConfiguration();pc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all'});
  pc.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
- pc.ontrack=e=>{$('remoteVideo').srcObject=e.streams[0];say('callStatus','Media connected')};
- pc.onconnectionstatechange=()=>{if(!pc)return;if(pc.connectionState==='connected')say('callStatus','Call connected');if(pc.connectionState==='failed')say('callStatus','Connection failed. A TURN relay is required on some mobile networks; try another network for this test.');if(pc.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
+ pc.ontrack=async e=>{
+  let stream=e.streams?.[0];
+  if(!stream){stream=$('remoteVideo').srcObject||new MediaStream();if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track)}
+  $('remoteVideo').srcObject=stream;
+  try{await $('remoteVideo').play()}catch(playError){console.warn('Remote video autoplay blocked',playError)}
+  say('callStatus','Remote '+(e.track.kind==='video'?'video':'audio')+' track received');
+ };
+ pc.oniceconnectionstatechange=()=>{
+  if(!pc)return;
+  const state=pc.iceConnectionState;
+  if(state==='checking')say('callStatus','Finding a route between both phones…');
+  if(state==='connected'||state==='completed')say('callStatus','Secure media path connected');
+  if(state==='failed')say('callStatus',window.ratelTurnConfigured?'Media route failed. Check TURN server reachability and UDP/TCP ports.':'Mobile network blocked the direct media route. TURN credentials still need to be configured.');
+  if(state==='disconnected')say('callStatus','Media route interrupted. Trying to reconnect…');
+ };
+ pc.onconnectionstatechange=()=>{if(!pc)return;if(pc.connectionState==='connected')say('callStatus','Call connected');if(pc.connectionState==='failed')say('callStatus',window.ratelTurnConfigured?'Call connection failed. Checking relay availability…':'Call connection failed. A TURN relay must be configured for some mobile networks.');if(pc.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});
  $('localVideo').srcObject=localStream;localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
  setCallControls(true,!!video);
