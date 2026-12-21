@@ -204,9 +204,44 @@ $('send').onclick=async()=>{
  $('message').value='';appendMessage(data);
 };
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
-async function createPeer(callId,initiator,video){rtc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});rtc.onicecandidate=e=>{if(e.candidate)sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};rtc.ontrack=e=>{$('remote').srcObject=e.streams[0]};localStream=await navigator.mediaDevices.getUserMedia({audio:true,video});$('local').srcObject=localStream;localStream.getTracks().forEach(t=>rtc.addTrack(t,localStream));if(signalSub)sb.removeChannel(signalSub);signalSub=sb.channel('rtc-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async p=>{let s=p.new;if(s.sender_id===user.id||seenSignals.has(s.id))return;seenSignals.add(s.id);try{if(s.signal_type==='offer'){await rtc.setRemoteDescription(s.payload);let a=await rtc.createAnswer();await rtc.setLocalDescription(a);await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:a})}else if(s.signal_type==='answer'){await rtc.setRemoteDescription(s.payload)}else if(s.signal_type==='ice'&&s.payload)await rtc.addIceCandidate(s.payload);else if(s.signal_type==='hangup')endCall(false)}catch(err){say('callstatus','Call setup error: '+err.message)}}).subscribe();
-if(!initiator){const {data:prior}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');for(const s of prior||[]){if(s.sender_id!==user.id&&s.signal_type==='offer'){await rtc.setRemoteDescription(s.payload);let a=await rtc.createAnswer();await rtc.setLocalDescription(a);await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:a});}}}
-if(initiator){let offer=await rtc.createOffer();await rtc.setLocalDescription(offer);await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer})}}
+async function createPeer(callId,initiator,video){
+ let pendingIce=[];
+ rtc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ rtc.onicecandidate=e=>{if(e.candidate)sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
+ rtc.ontrack=e=>{$('remote').srcObject=e.streams[0];say('callstatus','Connected — '+(video?'video':'voice')+' call active')};
+ rtc.onconnectionstatechange=()=>{if(rtc?.connectionState==='failed')say('callstatus','Call connection failed. This network may require a TURN relay; try another network.');else if(rtc?.connectionState==='connected')say('callstatus','Connected — '+(video?'video':'voice')+' call active')};
+ localStream=await navigator.mediaDevices.getUserMedia({audio:true,video});
+ $('local').srcObject=localStream;localStream.getTracks().forEach(t=>rtc.addTrack(t,localStream));
+ if(signalSub)sb.removeChannel(signalSub);
+ signalSub=sb.channel('rtc-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async p=>{
+  const s=p.new;if(s.sender_id===user.id||seenSignals.has(s.id))return;seenSignals.add(s.id);
+  try{
+   if(s.signal_type==='offer'){
+    await rtc.setRemoteDescription(s.payload);
+    for(const candidate of pendingIce.splice(0))await rtc.addIceCandidate(candidate);
+    const answer=await rtc.createAnswer();await rtc.setLocalDescription(answer);
+    await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
+   }else if(s.signal_type==='answer'){
+    await rtc.setRemoteDescription(s.payload);
+    for(const candidate of pendingIce.splice(0))await rtc.addIceCandidate(candidate);
+   }else if(s.signal_type==='ice'&&s.payload){
+    if(rtc.remoteDescription)await rtc.addIceCandidate(s.payload);else pendingIce.push(s.payload);
+   }else if(s.signal_type==='hangup'){endCall(false)}
+  }catch(err){say('callstatus','Call setup error: '+err.message)}
+ }).subscribe();
+ if(!initiator){
+  const {data:prior,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');
+  if(error)throw new Error('Could not retrieve call invitation: '+error.message);
+  const offer=(prior||[]).find(s=>s.sender_id!==user.id&&s.signal_type==='offer');
+  if(!offer)throw new Error('The caller invitation has not arrived yet. Please decline and try again.');
+  seenSignals.add(offer.id);await rtc.setRemoteDescription(offer.payload);
+  for(const s of prior||[]){if(s.sender_id!==user.id&&s.signal_type==='ice'&&s.payload){seenSignals.add(s.id);try{await rtc.addIceCandidate(s.payload)}catch(_){}}}
+  for(const candidate of pendingIce.splice(0))await rtc.addIceCandidate(candidate);
+  const answer=await rtc.createAnswer();await rtc.setLocalDescription(answer);
+  await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
+ }
+ if(initiator){const offer=await rtc.createOffer();await rtc.setLocalDescription(offer);await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer})}
+}
 async function startCall(video){const term=$('callto').value.trim();if(!term)return alert('Enter the person’s name, nickname or Ratel ID.');const safe=term.replace(/[,%()]/g,' ').trim();const {data:matches,error:lookupError}=await sb.from('profiles').select('id,display_name,nickname,ratel_id').or('ratel_id.ilike.%'+safe+'%,display_name.ilike.%'+safe+'%,nickname.ilike.%'+safe+'%').limit(10);if(lookupError)return alert('Could not find caller: '+lookupError.message);const targets=(matches||[]).filter(x=>x.id!==user.id);if(!targets.length)return alert('No RATEL WAVES user found. Try their full name, nickname or Ratel ID.');if(targets.length>1)return alert('More than one user matches. Enter their unique Ratel ID or a more specific name.');const target=targets[0];const {data:c,error}=await sb.from('call_sessions').insert({caller_id:user.id,callee_id:target.id,call_type:video?'video':'voice',status:'ringing'}).select().single();if(error)return alert('Could not start call: '+error.message);activeCall=c.id;seenSignals.clear();say('callstatus','Calling '+target.display_name+'… the other device will show an incoming call.');try{await createPeer(c.id,true,video)}catch(e){await sb.from('call_sessions').update({status:'failed'}).eq('id',c.id);say('callstatus','Could not access microphone/camera: '+e.message);alert('Allow microphone'+(video?' and camera':'')+' access, then try again.')}}
 $('voice').onclick=()=>startCall(false);$('videoCall').onclick=()=>startCall(true);
 async function subscribeIncoming(){if(callSub)sb.removeChannel(callSub);callSub=sb.channel('incoming-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+user.id},async p=>{let c=p.new;if(c.status==='ringing')await renderIncomingCall(c)}).subscribe()}
