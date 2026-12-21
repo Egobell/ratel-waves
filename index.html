@@ -124,6 +124,11 @@ async function loadInbox(){
  if(!ids.length){say('chatList','Your inbox is empty. Use Find people to start a chat.');say('unreadBadge','');return}
  const {data:conversations,error:convError}=await sb.from('conversations').select('id,title,created_at').in('id',ids).order('created_at',{ascending:false});
  if(convError){say('chatList','Could not load conversations: '+convError.message);return}
+ const {data:otherMembers}=await sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',ids).neq('user_id',user.id);
+ const otherIds=[...new Set((otherMembers||[]).map(x=>x.user_id))];
+ const {data:otherProfiles}=otherIds.length?await sb.from('profiles').select('id,display_name,nickname').in('id',otherIds):{data:[]};
+ const profileById=new Map((otherProfiles||[]).map(p=>[p.id,p]));
+ const contactByConversation=new Map((otherMembers||[]).map(m=>{const p=profileById.get(m.user_id);return [m.conversation_id,p?(p.display_name||'RATEL WAVES user')+(p.nickname?' · @'+p.nickname:''):'Direct conversation']}));
  const {data:receipts}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
  const unreadIds=(receipts||[]).map(x=>x.message_id);let counts={};
  if(unreadIds.length){const {data:msgs}=await sb.from('messages').select('id,conversation_id').in('id',unreadIds);(msgs||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1)}
@@ -131,7 +136,7 @@ async function loadInbox(){
  $('chatList').innerHTML='';
  for(const c of conversations||[]){
   const row=document.createElement('button');row.className='btn alt';row.style='display:block;width:100%;text-align:left;margin:5px 0';
-  row.textContent=(c.title||'Direct conversation')+(counts[c.id]?' · '+counts[c.id]+' unread':'');
+  row.textContent=(c.title||contactByConversation.get(c.id)||'Direct conversation')+(counts[c.id]?' · '+counts[c.id]+' unread':'');
   row.onclick=()=>openConversation(c.id,c.title||'Direct conversation');$('chatList').append(row);
  }
 }
