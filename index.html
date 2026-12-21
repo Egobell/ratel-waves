@@ -32,7 +32,7 @@ input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;col
 <nav class="tabs"><button class="btn alt" data-tab="inbox">Inbox <span id="unreadBadge" class="badge"></span></button><button class="btn alt" data-tab="people">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn alt" id="enableNotifications">Enable notifications</button><button class="btn danger" id="logout">Sign out</button></nav>
 <section id="inbox" class="panel"><h3>Your inbox</h3><p class="muted">New messages appear here automatically. Unread messages stay marked until you open them.</p><div class="grid"><aside><div id="chatList" class="muted">Loading inbox…</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="messages" class="chatbox"></div><div style="display:flex;gap:7px;align-items:center"><input id="message" placeholder="Write a message…" style="margin:7px 0"><button class="btn" id="send">Send</button></div><p id="chatStatus" class="status"></p></section></div></section>
 <section id="people" class="panel hidden"><h3>Find people</h3><p class="muted">Search by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Name, @nickname or rw_..."><button class="btn" id="find">Search</button><div id="results"></div></section>
-<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline aria-label="Your camera preview"></video><video id="remoteVideo" autoplay playsinline aria-label="Other caller video"></video></div><div class="call-controls"><button class="btn alt" id="muteAudio" type="button" disabled>Mute microphone</button><button class="btn alt" id="toggleCamera" type="button" disabled>Turn camera off</button><button class="btn alt" id="switchCamera" type="button" disabled>Switch camera</button><button class="btn danger" id="hangup">End call</button></div></section>
+<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="panel" style="margin:12px 0"><div class="row"><b>Recent calls</b><button class="btn alt" id="refreshCalls" type="button">Refresh</button></div><div id="callHistory" class="muted">Loading call history…</div></div><div class="video"><video id="localVideo" autoplay muted playsinline aria-label="Your camera preview"></video><video id="remoteVideo" autoplay playsinline aria-label="Other caller video"></video></div><div class="call-controls"><button class="btn alt" id="muteAudio" type="button" disabled>Mute microphone</button><button class="btn alt" id="toggleCamera" type="button" disabled>Turn camera off</button><button class="btn alt" id="switchCamera" type="button" disabled>Switch camera</button><button class="btn danger" id="hangup">End call</button></div></section>
 <section id="profile" class="panel hidden"><h3>My profile</h3><p id="profileInfo"></p><label>Nickname</label><input id="nickname" maxlength="32" placeholder="Choose a unique nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="profileStatus" class="status"></p></section>
 </section>
 <p class="muted" style="font-size:12px">Test environment: chat, inbox and browser-to-browser calling are being tested. Carrier/PSTN calls, number provisioning and Paystack wallet funding are not enabled. Browser notifications require permission; background delivery after the browser is fully closed requires a separately configured push service.</p>
@@ -47,7 +47,7 @@ let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChanne
 let pc=null,localStream=null,activeCallId=null,pollHandle=null,signalPollHandle=null,lastSignalId=0,processedSignalIds=new Set(),seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[],cameraFacingMode="user";
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
-function tab(id){['inbox','people','calls','profile'].forEach(x=>show(x,x===id))}
+function tab(id){['inbox','people','calls','profile'].forEach(x=>show(x,x===id));if(id==='calls'&&user)loadCallHistory()}
 function escapeText(value){return String(value??'')}
 function notify(title,body,onclick){if('Notification'in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body});if(onclick)n.onclick=()=>{window.focus();onclick();n.close()}}catch(e){console.warn('Notification unavailable',e)}}}
 function showNotice(text,action){const n=$('notice');n.textContent=text;n.classList.add('show');n.onclick=()=>{if(action)action();n.classList.remove('show')}}
@@ -233,6 +233,29 @@ async function showIncomingCall(call){
  accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video')}catch(e){say('callStatus','Could not answer: '+e.message)}};
  decline.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',call.id);box.remove()};
 }
+async function loadCallHistory(){
+ const host=$('callHistory');if(!host||!user)return;
+ host.textContent='Loading call history…';
+ const {data:calls,error}=await sb.from('call_sessions').select('id,caller_id,callee_id,call_type,status,created_at,started_at,ended_at').or('caller_id.eq.'+user.id+',callee_id.eq.'+user.id).order('created_at',{ascending:false}).limit(20);
+ if(error){host.textContent='Could not load call history: '+error.message;return}
+ if(!calls?.length){host.textContent='No calls yet. Your recent calls will appear here.';return}
+ const ids=[...new Set(calls.flatMap(c=>[c.caller_id,c.callee_id]).filter(Boolean).filter(id=>id!==user.id))];
+ const {data:people}=ids.length?await sb.from('profiles').select('id,display_name,nickname').in('id',ids):{data:[]};
+ const names=new Map((people||[]).map(p=>[p.id,(p.display_name||'RATEL user')+(p.nickname?' · @'+p.nickname:'')]));
+ host.innerHTML='';
+ calls.forEach(c=>{
+  const outgoing=c.caller_id===user.id,otherId=outgoing?c.callee_id:c.caller_id;
+  const row=document.createElement('div');row.className='row';
+  const info=document.createElement('span');const title=document.createElement('b');
+  title.textContent=(outgoing?'Outgoing · ':'Incoming · ')+(c.call_type==='video'?'Video':'Voice')+' call';
+  const sub=document.createElement('small');const when=new Date(c.created_at).toLocaleString();
+  sub.textContent=(names.get(otherId)||'Unknown contact')+' · '+c.status+' · '+when;
+  info.append(title,document.createElement('br'),sub);row.append(info);
+  if(otherId){const btn=document.createElement('button');btn.className='btn alt';btn.textContent='Call back';btn.onclick=()=>{const person=(people||[]).find(p=>p.id===otherId);$('callSearch').value=person?.nickname?'@'+person.nickname:(person?.display_name||'');if($('callSearch').value)startCall(c.call_type==='video')};row.append(btn)}
+  host.append(row);
+ });
+}
+$('refreshCalls').onclick=loadCallHistory;
 async function setupPeer(callId,isCaller,video){
  remoteIceQueue=[];pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
  pc.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
@@ -299,7 +322,7 @@ async function finishCall(sendSignal=true){
  $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;setCallControls(false);cameraFacingMode='user';$('localVideo').style.transform='scaleX(-1)';
  if(signalPollHandle){clearInterval(signalPollHandle);signalPollHandle=null}if(signalChannel){sb.removeChannel(signalChannel);signalChannel=null}
  if(id)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
- activeCallId=null;say('callStatus','Call ended.');
+ activeCallId=null;say('callStatus','Call ended.');loadCallHistory();
 }
 function setCallControls(enabled,hasVideo=false){
  $('muteAudio').disabled=!enabled;$('toggleCamera').disabled=!enabled||!hasVideo;$('switchCamera').disabled=!enabled||!hasVideo;
