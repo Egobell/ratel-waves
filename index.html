@@ -7,19 +7,46 @@
 <div id="contacts" class="panel hidden"><h3>Find another tester</h3><p class="muted">Find people by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Search name, nickname or Ratel ID"><button class="btn" id="find">Find user</button><div id="found"></div></div>
 <div id="chat" class="panel"><div class="grid"><aside><h3>Chats</h3><div id="convlist" class="muted">No conversations yet.</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="messages" class="chatbox"></div><div style="display:flex;gap:6px"><input id="message" placeholder="Write a message…" style="margin:5px 0"><button class="btn" id="send">Send</button></div></section></div></div>
 <div id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Calls use browser microphone/camera permissions and WebRTC peer connections. Test on two signed-in devices. HTTPS is required.</p><label>Call recipient Ratel ID</label><input id="callto" placeholder="rw_..."><button class="btn" id="voice">Start voice call</button><button class="btn" id="videoCall">Start video call</button><div id="callstatus" class="status"></div><div class="video"><video id="local" autoplay muted playsinline></video><video id="remote" autoplay playsinline></video></div><button class="btn danger" id="hangup">End call</button><div id="incoming"></div></div>
-<div id="profile" class="panel hidden"><h3>Your account</h3><p id="profileinfo"></p><p class="muted">Share your Ratel ID with the other tester so they can find you.</p></div>
+<div id="profile" class="panel hidden"><h3>Your account</h3><p id="profileinfo"></p><label>Nickname (others can find you with this)</label><input id="nickname" maxlength="32" placeholder="Choose a nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="nickstatus" class="status"></p><p class="muted">Share your Ratel ID with the other tester. People can also find you by your name or nickname.</p></div>
 </section><p class="muted" style="font-size:11px">Test build: account registration and messaging are connected to the RATEL WAVES test database. Carrier calling, PSTN numbers, wallet funding and Paystack are not enabled in this environment.</p></main>
 <script>window.addEventListener("error",e=>{const m=document.getElementById("authmsg");if(m)m.textContent="App loading error: "+(e.message||"Could not load the app script. Refresh and try again.");});window.addEventListener("unhandledrejection",e=>{const m=document.getElementById("authmsg");if(m)m.textContent="App error: "+(e.reason?.message||String(e.reason||"Unknown error"));});</script>
 <script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const sb=createClient('https://wppbwcmeusmgbvdpqgbi.supabase.co','sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg');
-const $=id=>document.getElementById(id);let user=null,profile=null,current=null,msgSub=null,receiptSub=null,callSub=null,rtc=null,localStream=null,activeCall=null,signalSub=null,seenSignals=new Set(),receiptCache={};
+const $=id=>document.getElementById(id);let user=null,profile=null,current=null,msgSub=null,receiptSub=null,notifySub=null,callSub=null,rtc=null,localStream=null,activeCall=null,signalSub=null,seenSignals=new Set(),receiptCache={};
 function say(id,t){$(id).textContent=t}function show(id,on){$(id).classList.toggle('hidden',!on)}
-async function boot(){const {data:{session}}=await sb.auth.getSession();if(session)await enter(session.user);sb.auth.onAuthStateChange((_e,s)=>{if(s?.user&&!user)enter(s.user);});}
-async function enter(u){user=u;const {data:p}=await sb.from('profiles').select('*').eq('id',u.id).single();profile=p;show('auth',false);show('app',true);$('who').textContent=p?.display_name||u.email; $('profileinfo').innerHTML='Display name: '+(p?.display_name||'')+'<br>Ratel ID: <b>'+p?.ratel_id+'</b><br>Email: '+u.email;await loadConversations();subscribeIncoming();}
+async function boot(){if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});const {data:{session}}=await sb.auth.getSession();if(session)await enter(session.user);sb.auth.onAuthStateChange((_e,s)=>{if(s?.user&&!user)enter(s.user);});}
+async function enter(u){user=u;const {data:p}=await sb.from('profiles').select('*').eq('id',u.id).single();profile=p;show('auth',false);show('app',true);$('who').textContent=p?.display_name||u.email; $('profileinfo').innerHTML='Display name: '+(p?.display_name||'')+'<br>Ratel ID: <b>'+p?.ratel_id+'</b><br>Email: '+u.email;$('nickname').value=p?.nickname||'';await loadConversations();subscribeIncoming();subscribeMessageNotifications();}
 $('signup').onclick=async()=>{const b=$('signup');b.disabled=true;say('authmsg','Connecting securely and creating your account…');try{const email=$('email').value.trim(),password=$('password').value;if(!email||!password){say('authmsg','Please enter your email address and password.');return}if(password.length<8){say('authmsg','Your password must contain at least 8 characters.');return}const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:$('name').value.trim()||'Ratel User'}}});if(error){say('authmsg','Registration failed: '+error.message);return}if(data.session){say('authmsg','Account created. Opening your RATEL WAVES account…');await enter(data.user)}else if(data.user?.identities?.length===0){say('authmsg','An account with this email may already exist. Try Sign in instead.')}else{say('authmsg','Registration request accepted. Check your email inbox and spam folder for the confirmation link, then return here to sign in.')}}catch(e){say('authmsg','Could not complete registration: '+(e?.message||String(e)))}finally{b.disabled=false}};
 $('login').onclick=async()=>{const b=$('login');b.disabled=true;say('authmsg','Signing in…');try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say('authmsg','Sign in failed: '+error.message);return}await enter(data.user)}catch(e){say('authmsg','Sign in error: '+(e?.message||String(e)))}finally{b.disabled=false}};
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('saveNickname').onclick=async()=>{
+ const nickname=$('nickname').value.trim().replace(/^@/,'');
+ if(nickname.length<2)return say('nickstatus','Nickname must be at least 2 characters.');
+ const {error}=await sb.from('profiles').update({nickname}).eq('id',user.id);
+ if(error)return say('nickstatus','Could not save nickname: '+error.message);
+ profile.nickname=nickname;say('nickstatus','Nickname saved. People can now find you using @'+nickname+'.');
+};
+async function subscribeMessageNotifications(){
+ if(notifySub)sb.removeChannel(notifySub);
+ notifySub=sb.channel('all-incoming-messages-'+user.id)
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},async payload=>{
+  const m=payload.new;if(m.sender_id===user.id)return;
+  const now=new Date().toISOString();
+  const update={delivered_at:now};
+  if(current===m.conversation_id)update.read_at=now;
+  await sb.from('message_receipts').update(update).eq('message_id',m.id).eq('user_id',user.id);
+  if(current!==m.conversation_id){
+   if('Notification' in window && Notification.permission==='granted'){
+    const n=new Notification('New RATEL WAVES message',{body:'You have a new message.'});
+    n.onclick=()=>{window.focus();openConversation(m.conversation_id,'New message');n.close()};
+   }else{
+    document.title='New message • RATEL WAVES';
+   }
+  }
+ }).subscribe();
+}
+
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{['chat','contacts','calls','profile'].forEach(x=>show(x,x===b.dataset.tab))});
 $('find').onclick=async()=>{
  const term=$('lookup').value.trim();
