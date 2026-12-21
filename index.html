@@ -241,7 +241,7 @@ async function setupPeer(callId,isCaller,video){
   if(error)throw new Error(error.message);
   const offer=(signals||[]).find(s=>s.signal_type==='offer'&&s.sender_id!==user.id);
   if(!offer)throw new Error('Call invitation not found. Please ask the caller to call again.');
-  await pc.setRemoteDescription(offer.payload);
+  await pc.setRemoteDescription(offer.payload);await flushRemoteIce();
   for(const s of signals||[])if(s.signal_type==='ice'&&s.sender_id!==user.id&&s.payload){try{await pc.addIceCandidate(s.payload)}catch(e){console.warn(e)}}
   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
   const {error:answerError}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
@@ -249,10 +249,11 @@ async function setupPeer(callId,isCaller,video){
   say('callStatus','Answer sent. Connecting…');
  }
 }
+async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
 async function processSignal(s){
  if(!pc||s.sender_id===user.id)return;
  try{
-  if(s.signal_type==='answer'&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(s.payload);
+  if(s.signal_type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(s.payload);await flushRemoteIce();}
   else if(s.signal_type==='ice'&&s.payload){if(pc.remoteDescription)await pc.addIceCandidate(s.payload);else remoteIceQueue.push(s.payload)}
   else if(s.signal_type==='hangup')await finishCall(false);
  }catch(e){console.warn('Signal handling failed',e);say('callStatus','Call setup error: '+e.message)}
