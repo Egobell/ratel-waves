@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RATEL WAVES Test</title><style>
 :root{color-scheme:dark;font-family:Inter,system-ui}*{box-sizing:border-box}body{margin:0;background:#071426;color:#eaf3ff}header{padding:16px 20px;background:#091a30;border-bottom:1px solid #23415e;display:flex;justify-content:space-between;align-items:center}header b{letter-spacing:1.5px}main{max-width:1000px;margin:auto;padding:18px}.panel{background:#0c2039;border:1px solid #244565;border-radius:15px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:260px 1fr;gap:12px}.btn{background:#168cff;border:0;border-radius:9px;padding:10px 13px;color:white;font-weight:700;cursor:pointer;margin:3px}.alt{background:#153654;border:1px solid #315574}.danger{background:#84354a}input,select,textarea{background:#07182c;border:1px solid #31516e;border-radius:8px;color:white;padding:11px;width:100%;margin:5px 0 10px}small,.muted{color:#92abc5}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #1d3b59}.row button{max-width:130px}.chatbox{height:52vh;min-height:300px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:10px;background:#07182c;border-radius:10px}.bubble{background:#143b5c;padding:10px 12px;border-radius:12px;max-width:80%;align-self:flex-start;white-space:pre-wrap}.mine{align-self:flex-end;background:#075b87}.hidden{display:none!important}.tabs{display:flex;gap:6px;flex-wrap:wrap}.status{font-size:12px;color:#6fe2c6}.brand{color:#37d7ee}.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;background:#020812;border-radius:10px;min-height:140px}@media(max-width:650px){.grid{grid-template-columns:1fr}main{padding:10px}.video{grid-template-columns:1fr 1fr}}
-.msg-status{letter-spacing:.1px}
+.msg-status{letter-spacing:.1px}#deliveryNotice{position:sticky;top:6px;z-index:20;background:#075b87;border:1px solid #37d7ee;border-radius:10px;padding:12px;margin:8px 0;display:none}#deliveryNotice.show{display:block}
 </style></head><body><header><div><b><span class="brand">≈</span> RATEL WAVES</b><br><small>Private test environment • Egobell Digital System</small></div><span id="who" class="muted">Not signed in</span></header><main>
 <section id="auth" class="panel"><h2>Join the RATEL WAVES test</h2><p class="muted">Create your own account. Ask another tester to register separately on this same page.</p><label>Display name</label><input id="name" placeholder="Your name"><label>Email</label><input id="email" type="email" placeholder="you@example.com"><label>Password</label><input id="password" type="password" placeholder="At least 8 characters"><button class="btn" id="signup">Create account</button><button class="btn alt" id="login">Sign in</button><p id="authmsg" class="status" role="status" aria-live="polite"></p></section>
-<section id="app" class="hidden"><div class="tabs"><button class="btn alt" data-tab="chat">Messages</button><button class="btn alt" data-tab="contacts">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn danger" id="logout">Sign out</button></div>
+<section id="app" class="hidden"><div id="deliveryNotice" role="status" aria-live="polite"></div><div class="tabs"><button class="btn alt" data-tab="chat">Messages</button><button class="btn alt" data-tab="contacts">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn danger" id="logout">Sign out</button></div>
 <div id="contacts" class="panel hidden"><h3>Find another tester</h3><p class="muted">Find people by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Search name, nickname or Ratel ID"><button class="btn" id="find">Find user</button><div id="found"></div></div>
 <div id="chat" class="panel"><div class="grid"><aside><h3>Chats</h3><div id="convlist" class="muted">No conversations yet.</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="messages" class="chatbox"></div><div style="display:flex;gap:6px"><input id="message" placeholder="Write a message…" style="margin:5px 0"><button class="btn" id="send">Send</button></div></section></div></div>
 <div id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Calls use browser microphone/camera permissions and WebRTC peer connections. Test on two signed-in devices. HTTPS is required.</p><label>Call recipient Ratel ID</label><input id="callto" placeholder="rw_..."><button class="btn" id="voice">Start voice call</button><button class="btn" id="videoCall">Start video call</button><div id="callstatus" class="status"></div><div class="video"><video id="local" autoplay muted playsinline></video><video id="remote" autoplay playsinline></video></div><button class="btn danger" id="hangup">End call</button><div id="incoming"></div></div>
@@ -16,7 +16,7 @@ const sb=createClient('https://wppbwcmeusmgbvdpqgbi.supabase.co','sb_publishable
 const $=id=>document.getElementById(id);let user=null,profile=null,current=null,msgSub=null,receiptSub=null,notifySub=null,callSub=null,rtc=null,localStream=null,activeCall=null,signalSub=null,seenSignals=new Set(),receiptCache={};
 function say(id,t){$(id).textContent=t}function show(id,on){$(id).classList.toggle('hidden',!on)}
 async function boot(){if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});const {data:{session}}=await sb.auth.getSession();if(session)await enter(session.user);sb.auth.onAuthStateChange((_e,s)=>{if(s?.user&&!user)enter(s.user);});}
-async function enter(u){user=u;const {data:p}=await sb.from('profiles').select('*').eq('id',u.id).single();profile=p;show('auth',false);show('app',true);$('who').textContent=p?.display_name||u.email; $('profileinfo').innerHTML='Display name: '+(p?.display_name||'')+'<br>Ratel ID: <b>'+p?.ratel_id+'</b><br>Email: '+u.email;$('nickname').value=p?.nickname||'';await loadConversations();subscribeIncoming();subscribeMessageNotifications();}
+async function enter(u){user=u;const {data:p}=await sb.from('profiles').select('*').eq('id',u.id).single();profile=p;show('auth',false);show('app',true);$('who').textContent=p?.display_name||u.email; $('profileinfo').innerHTML='Display name: '+(p?.display_name||'')+'<br>Ratel ID: <b>'+p?.ratel_id+'</b><br>Email: '+u.email;$('nickname').value=p?.nickname||'';await loadConversations();subscribeIncoming();subscribeMessageNotifications();startDeliveryWatch();}
 $('signup').onclick=async()=>{const b=$('signup');b.disabled=true;say('authmsg','Connecting securely and creating your account…');try{const email=$('email').value.trim(),password=$('password').value;if(!email||!password){say('authmsg','Please enter your email address and password.');return}if(password.length<8){say('authmsg','Your password must contain at least 8 characters.');return}const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:$('name').value.trim()||'Ratel User'}}});if(error){say('authmsg','Registration failed: '+error.message);return}if(data.session){say('authmsg','Account created. Opening your RATEL WAVES account…');await enter(data.user)}else if(data.user?.identities?.length===0){say('authmsg','An account with this email may already exist. Try Sign in instead.')}else{say('authmsg','Registration request accepted. Check your email inbox and spam folder for the confirmation link, then return here to sign in.')}}catch(e){say('authmsg','Could not complete registration: '+(e?.message||String(e)))}finally{b.disabled=false}};
 $('login').onclick=async()=>{const b=$('login');b.disabled=true;say('authmsg','Signing in…');try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say('authmsg','Sign in failed: '+error.message);return}await enter(data.user)}catch(e){say('authmsg','Sign in error: '+(e?.message||String(e)))}finally{b.disabled=false}};
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
@@ -27,6 +27,56 @@ $('saveNickname').onclick=async()=>{
  if(error)return say('nickstatus','Could not save nickname: '+error.message);
  profile.nickname=nickname;say('nickstatus','Nickname saved. People can now find you using @'+nickname+'.');
 };
+let deliveryTimer=null,lastDeliveryCheck=new Date().toISOString(),knownIncoming=new Set(),knownCalls=new Set(),noticeTimer=null;
+function showDeliveryNotice(text,conversationId=null){const n=$('deliveryNotice');n.textContent=text;n.classList.add('show');n.onclick=()=>{if(conversationId){show('chat',true);show('contacts',false);show('calls',false);show('profile',false);openConversation(conversationId,'New message');}n.classList.remove('show')};clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.classList.remove('show'),9000);}
+async function startDeliveryWatch(){
+ if(deliveryTimer)clearInterval(deliveryTimer);
+ lastDeliveryCheck=new Date().toISOString();
+ // Polling is a fallback so delivery does not depend on a successful Realtime websocket.
+ deliveryTimer=setInterval(async()=>{
+  if(!user||document.visibilityState==='prerender')return;
+  try{
+   const {data:members}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+   const ids=(members||[]).map(x=>x.conversation_id);
+   if(ids.length){
+    const {data:incoming,error}=await sb.from('messages').select('id,conversation_id,sender_id,body,created_at').in('conversation_id',ids).neq('sender_id',user.id).gt('created_at',lastDeliveryCheck).order('created_at',{ascending:true}).limit(100);
+    if(!error){
+     for(const m of incoming||[]){
+      if(knownIncoming.has(m.id))continue;knownIncoming.add(m.id);
+      const stamp=new Date().toISOString();
+      await sb.from('message_receipts').update({delivered_at:stamp,...(current===m.conversation_id?{read_at:stamp}:{})}).eq('message_id',m.id).eq('user_id',user.id);
+      if(current===m.conversation_id){appendMessage(m);await markMessageRead(m.id);}
+      else{
+       const {data:sender}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();
+       const label=(sender?.display_name||'Someone')+': '+(m.body||'Sent you a message');
+       showDeliveryNotice(label,m.conversation_id);
+       if('Notification' in window&&Notification.permission==='granted'){
+        try{const n=new Notification('RATEL WAVES · '+(sender?.display_name||'New message'),{body:m.body||'You have a new message.'});n.onclick=()=>{window.focus();showDeliveryNotice(label,m.conversation_id);};}catch(_){}
+       }
+      }
+     }
+     if(incoming?.length){lastDeliveryCheck=incoming[incoming.length-1].created_at;await loadConversations();}
+    }
+   }
+   const {data:calls}=await sb.from('call_sessions').select('*').eq('callee_id',user.id).eq('status','ringing').order('created_at',{ascending:false}).limit(5);
+   for(const call of calls||[]){if(!knownCalls.has(call.id)){knownCalls.add(call.id);await renderIncomingCall(call);}}
+  }catch(e){console.warn('Delivery fallback check failed',e);}
+ },4000);
+}
+async function renderIncomingCall(c){
+ if(activeCall===c.id||$('incoming').dataset.callId===c.id)return;
+ const {data:caller}=await sb.from('profiles').select('display_name,ratel_id').eq('id',c.caller_id).maybeSingle();
+ $('incoming').dataset.callId=c.id;
+ $('incoming').innerHTML='';
+ const panel=document.createElement('div');panel.className='panel';
+ const label=document.createElement('b');label.textContent='Incoming '+c.call_type+' call from '+(caller?.display_name||'RATEL WAVES user');
+ const accept=document.createElement('button');accept.className='btn';accept.textContent='Accept';
+ const reject=document.createElement('button');reject.className='btn danger';reject.textContent='Decline';
+ panel.append(label,document.createElement('br'),accept,reject);$('incoming').append(panel);
+ if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Incoming RATEL WAVES '+c.call_type+' call',{body:'Call from '+(caller?.display_name||'RATEL WAVES user')})}catch(_){}}
+ accept.onclick=async()=>{show('calls',true);seenSignals.clear();activeCall=c.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',c.id);await createPeer(c.id,false,c.call_type==='video');say('callstatus','Connecting '+c.call_type+' call…');$('incoming').innerHTML='';};
+ reject.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',c.id);$('incoming').innerHTML='';};
+}
 async function subscribeMessageNotifications(){
  if(notifySub)sb.removeChannel(notifySub);
  notifySub=sb.channel('all-incoming-messages-'+user.id)
@@ -158,7 +208,7 @@ if(!initiator){const {data:prior}=await sb.from('rtc_signals').select('*').eq('c
 if(initiator){let offer=await rtc.createOffer();await rtc.setLocalDescription(offer);await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer})}}
 async function startCall(video){const rid=$('callto').value.trim();if(!rid)return alert('Enter the other tester Ratel ID.');const {data:target}=await sb.from('profiles').select('*').eq('ratel_id',rid).maybeSingle();if(!target)return alert('Tester not found.');const {data:c,error}=await sb.from('call_sessions').insert({caller_id:user.id,callee_id:target.id,call_type:video?'video':'voice',status:'ringing'}).select().single();if(error)return alert(error.message);activeCall=c.id;seenSignals.clear();say('callstatus','Calling '+target.display_name+'… allow microphone'+(video?' and camera':'')+' access.');await createPeer(c.id,true,video)}
 $('voice').onclick=()=>startCall(false);$('videoCall').onclick=()=>startCall(true);
-async function subscribeIncoming(){if(callSub)sb.removeChannel(callSub);callSub=sb.channel('incoming-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+user.id},async p=>{let c=p.new;if(c.status!=='ringing')return;let {data:caller}=await sb.from('profiles').select('display_name,ratel_id').eq('id',c.caller_id).single();$('incoming').innerHTML='<div class="panel"><b>Incoming '+c.call_type+' call from '+(caller?.display_name||'Ratel user')+'</b><br><button class="btn" id="accept">Accept</button><button class="btn danger" id="reject">Decline</button></div>';activeCall=c.id;$('accept').onclick=async()=>{show('calls',true);seenSignals.clear();await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',c.id);await createPeer(c.id,false,c.call_type==='video');say('callstatus','Connected call preview — '+c.call_type);$('incoming').innerHTML=''};$('reject').onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',c.id);$('incoming').innerHTML=''}}).subscribe()}
+async function subscribeIncoming(){if(callSub)sb.removeChannel(callSub);callSub=sb.channel('incoming-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+user.id},async p=>{let c=p.new;if(c.status==='ringing')await renderIncomingCall(c)}).subscribe()}
 async function endCall(send=true){if(send&&activeCall)await sb.from('rtc_signals').insert({call_id:activeCall,sender_id:user.id,signal_type:'hangup',payload:{}});if(rtc){rtc.close();rtc=null}if(localStream)localStream.getTracks().forEach(t=>t.stop());$('local').srcObject=null;$('remote').srcObject=null;if(activeCall)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',activeCall);activeCall=null;say('callstatus','Call ended.')}
 $('hangup').onclick=()=>endCall(true);
 boot();
