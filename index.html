@@ -43,8 +43,8 @@ const supabaseUrl='https://wppbwcmeusmgbvdpqgbi.supabase.co';
 const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
 const sb=createClient(supabaseUrl,supabaseKey);
 const $=id=>document.getElementById(id);
-let user=null,profile=null,currentConversation=null,messageChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;
-let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];
+let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
 function tab(id){['inbox','people','calls','profile'].forEach(x=>show(x,x===id))}
@@ -138,19 +138,19 @@ async function loadInbox(){
 async function refreshUnread(){
  const {data:receipts}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
  if(!receipts?.length)return;
- const ids=receipts.map(x=>x.message_id);const {data:messages}=await sb.from('messages').select('id,conversation_id,sender_id,body,created_at').in('id',ids).order('created_at',{ascending:false}).limit(1);
+ const ids=receipts.map(x=>x.message_id);ids.forEach(id=>notifiedUnreadIds.add(id));const {data:messages}=await sb.from('messages').select('id,conversation_id,sender_id,body,created_at').in('id',ids).order('created_at',{ascending:false}).limit(1);
  if(messages?.[0]){const m=messages[0];const {data:p}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();showNotice('You have '+receipts.length+' unread message(s)'+(p?.display_name?' · latest from '+p.display_name:''),()=>openConversation(m.conversation_id,p?.display_name||'New message'))}
 }
 async function openConversation(id,title){
  currentConversation=id;say('chatTitle',title);receiptMap.clear();
- if(messageChannel)sb.removeChannel(messageChannel);if(receiptChannel)sb.removeChannel(receiptChannel);
+ if(chatChannel)sb.removeChannel(chatChannel);if(receiptChannel)sb.removeChannel(receiptChannel);
  const {data:messages,error}=await sb.from('messages').select('*').eq('conversation_id',id).order('created_at',{ascending:true});
  if(error){say('chatStatus','Could not load messages: '+error.message);return}
  const messageIds=(messages||[]).map(m=>m.id);
  if(messageIds.length){const {data:receipts}=await sb.from('message_receipts').select('message_id,user_id,delivered_at,read_at').in('message_id',messageIds);(receipts||[]).forEach(r=>receiptMap.set(r.message_id,r))}
  $('messages').innerHTML='';(messages||[]).forEach(renderMessage);
  const unread=(messages||[]).filter(m=>m.sender_id!==user.id).map(m=>m.id);if(unread.length)await markRead(unread);
- messageChannel=sb.channel('chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},async payload=>{
+ chatChannel=sb.channel('chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},async payload=>{
   const m=payload.new;renderMessage(m);if(m.sender_id!==user.id)await markRead([m.id]);
  }).subscribe();
  receiptChannel=sb.channel('receipts-'+id).on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},payload=>{
@@ -182,8 +182,8 @@ $('send').onclick=async()=>{
 };
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('send').click()}});
 function subscribeToMessages(){
- if(messageChannel)sb.removeChannel(messageChannel);
- messageChannel=sb.channel('user-inbox-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},async payload=>{
+ if(inboxChannel)sb.removeChannel(inboxChannel);
+ inboxChannel=sb.channel('user-inbox-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},async payload=>{
   const m=payload.new;if(m.sender_id===user.id||seenMessageIds.has(m.id))return;seenMessageIds.add(m.id);
   const {data:membership}=await sb.from('conversation_members').select('conversation_id').eq('conversation_id',m.conversation_id).eq('user_id',user.id).maybeSingle();
   if(!membership)return;
@@ -200,6 +200,10 @@ async function pollInbox(){
  if(!user)return;
  try{
   await loadInbox();
+  const {data:pending}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
+  const fresh=(pending||[]).map(x=>x.message_id).filter(id=>!notifiedUnreadIds.has(id));
+  if(fresh.length){fresh.forEach(id=>notifiedUnreadIds.add(id));const {data:latest}=await sb.from('messages').select('id,conversation_id,sender_id,body').in('id',fresh).order('created_at',{ascending:false}).limit(1);if(latest?.[0]){const m=latest[0];const {data:sender}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();const who=sender?.display_name||'Someone';showNotice('New message from '+who+': '+(m.body||'Open your inbox'),()=>openConversation(m.conversation_id,who));notify('RATEL WAVES · '+who,m.body||'You have a new message',()=>openConversation(m.conversation_id,who));}}
+
   const {data:calls}=await sb.from('call_sessions').select('*').eq('callee_id',user.id).eq('status','ringing').order('created_at',{ascending:false}).limit(5);
   for(const c of calls||[])if(!seenCallIds.has(c.id)){seenCallIds.add(c.id);await showIncomingCall(c)}
  }catch(e){console.warn('Inbox polling failed',e)}
