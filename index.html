@@ -72,7 +72,7 @@ async function renderIncomingCall(c){
  const label=document.createElement('b');label.textContent='Incoming '+c.call_type+' call from '+(caller?.display_name||'RATEL WAVES user');
  const accept=document.createElement('button');accept.className='btn';accept.textContent='Accept';
  const reject=document.createElement('button');reject.className='btn danger';reject.textContent='Decline';
- panel.append(label,document.createElement('br'),accept,reject);$('incoming').append(panel);
+ panel.append(label,document.createElement('br'),accept,reject);$('incoming').append(panel);const banner=$('deliveryNotice');banner.textContent='Incoming '+c.call_type+' call from '+(caller?.display_name||'RATEL WAVES user')+' — tap to answer';banner.classList.add('show');banner.onclick=()=>{show('calls',true);show('chat',false);show('contacts',false);show('profile',false);$('calls').scrollIntoView({behavior:'smooth',block:'start'});};
  if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Incoming RATEL WAVES '+c.call_type+' call',{body:'Call from '+(caller?.display_name||'RATEL WAVES user')})}catch(_){}}
  accept.onclick=async()=>{show('calls',true);seenSignals.clear();activeCall=c.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',c.id);await createPeer(c.id,false,c.call_type==='video');say('callstatus','Connecting '+c.call_type+' call…');$('incoming').innerHTML='';};
  reject.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',c.id);$('incoming').innerHTML='';};
