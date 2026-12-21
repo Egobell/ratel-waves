@@ -44,7 +44,7 @@ const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
 const sb=createClient(supabaseUrl,supabaseKey);
 const $=id=>document.getElementById(id);
 let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;
-let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,signalPollHandle=null,lastSignalId=0,processedSignalIds=new Set(),seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
 function tab(id){['inbox','people','calls','profile'].forEach(x=>show(x,x===id))}
@@ -200,7 +200,9 @@ async function pollInbox(){
  if(!user)return;
  try{
   await loadInbox();
-  const {data:pending}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
+  const {data:pending}=await sb.from('message_receipts').select('message_id,delivered_at').eq('user_id',user.id).is('read_at',null);
+  const notDelivered=(pending||[]).filter(x=>!x.delivered_at).map(x=>x.message_id);
+  if(notDelivered.length){const {error:deliveryError}=await sb.from('message_receipts').update({delivered_at:new Date().toISOString()}).eq('user_id',user.id).in('message_id',notDelivered);if(deliveryError)console.warn('Delivery receipt update failed',deliveryError)}
   const fresh=(pending||[]).map(x=>x.message_id).filter(id=>!notifiedUnreadIds.has(id));
   if(fresh.length){fresh.forEach(id=>notifiedUnreadIds.add(id));const {data:latest}=await sb.from('messages').select('id,conversation_id,sender_id,body').in('id',fresh).order('created_at',{ascending:false}).limit(1);if(latest?.[0]){const m=latest[0];const {data:sender}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();const who=sender?.display_name||'Someone';showNotice('New message from '+who+': '+(m.body||'Open your inbox'),()=>openConversation(m.conversation_id,who));notify('RATEL WAVES · '+who,m.body||'You have a new message',()=>openConversation(m.conversation_id,who));}}
 
@@ -234,15 +236,18 @@ async function setupPeer(callId,isCaller,video){
  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});
  $('localVideo').srcObject=localStream;localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
  if(signalChannel)sb.removeChannel(signalChannel);
+ if(signalPollHandle)clearInterval(signalPollHandle);lastSignalId=0;processedSignalIds.clear();
  signalChannel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
+ signalPollHandle=setInterval(()=>pollCallSignals(callId),900);
  if(isCaller){
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
   const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer});
   if(error)throw new Error(error.message);
   say('callStatus','Calling… waiting for the other person to answer.');
  }else{
-  const {data:signals,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');
+  const {data:signals,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('id');
   if(error)throw new Error(error.message);
+  for(const s of signals||[]){lastSignalId=Math.max(lastSignalId,Number(s.id)||0);processedSignalIds.add(String(s.id))}
   const offer=(signals||[]).find(s=>s.signal_type==='offer'&&s.sender_id!==user.id);
   if(!offer)throw new Error('Call invitation not found. Please ask the caller to call again.');
   await pc.setRemoteDescription(offer.payload);await flushRemoteIce();
@@ -254,8 +259,15 @@ async function setupPeer(callId,isCaller,video){
  }
 }
 async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
+async function pollCallSignals(callId){
+ if(!pc||activeCallId!==callId)return;
+ const {data,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).gt('id',lastSignalId).order('id');
+ if(error){console.warn('Call signalling fallback failed',error);return}
+ for(const signal of data||[]){lastSignalId=Math.max(lastSignalId,Number(signal.id)||0);await processSignal(signal)}
+}
 async function processSignal(s){
- if(!pc||s.sender_id===user.id)return;
+ if(!pc||s.sender_id===user.id||processedSignalIds.has(String(s.id)))return;
+ processedSignalIds.add(String(s.id));lastSignalId=Math.max(lastSignalId,Number(s.id)||0);
  try{
   if(s.signal_type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(s.payload);await flushRemoteIce();}
   else if(s.signal_type==='ice'&&s.payload){if(pc.remoteDescription)await pc.addIceCandidate(s.payload);else remoteIceQueue.push(s.payload)}
@@ -279,6 +291,7 @@ async function finishCall(sendSignal=true){
  const id=activeCallId;if(sendSignal&&id)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
  if(pc){pc.close();pc=null}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
  $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;
+ if(signalPollHandle){clearInterval(signalPollHandle);signalPollHandle=null}if(signalChannel){sb.removeChannel(signalChannel);signalChannel=null}
  if(id)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
  activeCallId=null;say('callStatus','Call ended.');
 }
