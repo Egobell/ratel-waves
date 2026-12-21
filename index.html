@@ -69,12 +69,26 @@ $('find').onclick=async()=>{
  });
 };
 async function openDirect(other){
- const {data:conversationId,error}=await sb.rpc('create_direct_conversation',{p_other_user:other.id});
- if(error){alert('Could not start conversation: '+error.message);return;}
- const {data:existing,error:loadError}=await sb.from('conversations').select('*').eq('id',conversationId).single();
- if(loadError){alert('Conversation created, but could not open it: '+loadError.message);return;}
- await loadConversations();
- await openConversation(existing.id,other.display_name);
+ if(!other?.id||other.id===user.id){alert('Please select another RATEL WAVES user.');return;}
+ const button=[...document.querySelectorAll('#found button')].find(b=>b.textContent==='Message');
+ if(button){button.disabled=true;button.textContent='Opening…';}
+ try{
+  const {data:conversationId,error}=await sb.rpc('create_direct_conversation',{p_other_user:other.id});
+  if(error)throw new Error(error.message);
+  if(!conversationId)throw new Error('The server did not return a conversation ID.');
+  // Switch away from Find people before rendering the conversation.
+  ['chat','contacts','calls','profile'].forEach(id=>show(id,id==='chat'));
+  const {data:existing,error:loadError}=await sb.from('conversations').select('id,title').eq('id',conversationId).single();
+  if(loadError)throw new Error('Conversation was created but could not be loaded: '+loadError.message);
+  await loadConversations();
+  await openConversation(existing.id,other.display_name||other.nickname||'Direct conversation');
+  $('message').focus();
+  $('chat').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(error){
+  alert('Could not open direct message: '+error.message);
+ }finally{
+  if(button){button.disabled=false;button.textContent='Message';}
+ }
 }
 async function loadConversations(){const {data:m}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);let ids=(m||[]).map(x=>x.conversation_id);if(!ids.length){$('convlist').textContent='No conversations yet. Use Find people to start one.';return;}const {data:c}=await sb.from('conversations').select('*').in('id',ids).order('created_at',{ascending:false});$('convlist').innerHTML='';for(const item of c||[]){let b=document.createElement('button');b.className='btn alt';b.style='display:block;width:100%;text-align:left;margin:5px 0';b.textContent=item.title||'Direct conversation';b.onclick=()=>openConversation(item.id,b.textContent);$('convlist').append(b)}}
 async function openConversation(id,title){
