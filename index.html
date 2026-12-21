@@ -1,251 +1,283 @@
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RATEL WAVES Test</title><style>
-:root{color-scheme:dark;font-family:Inter,system-ui}*{box-sizing:border-box}body{margin:0;background:#071426;color:#eaf3ff}header{padding:16px 20px;background:#091a30;border-bottom:1px solid #23415e;display:flex;justify-content:space-between;align-items:center}header b{letter-spacing:1.5px}main{max-width:1000px;margin:auto;padding:18px}.panel{background:#0c2039;border:1px solid #244565;border-radius:15px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:260px 1fr;gap:12px}.btn{background:#168cff;border:0;border-radius:9px;padding:10px 13px;color:white;font-weight:700;cursor:pointer;margin:3px}.alt{background:#153654;border:1px solid #315574}.danger{background:#84354a}input,select,textarea{background:#07182c;border:1px solid #31516e;border-radius:8px;color:white;padding:11px;width:100%;margin:5px 0 10px}small,.muted{color:#92abc5}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #1d3b59}.row button{max-width:130px}.chatbox{height:52vh;min-height:300px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:10px;background:#07182c;border-radius:10px}.bubble{background:#143b5c;padding:10px 12px;border-radius:12px;max-width:80%;align-self:flex-start;white-space:pre-wrap}.mine{align-self:flex-end;background:#075b87}.hidden{display:none!important}.tabs{display:flex;gap:6px;flex-wrap:wrap}.status{font-size:12px;color:#6fe2c6}.brand{color:#37d7ee}.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;background:#020812;border-radius:10px;min-height:140px}@media(max-width:650px){.grid{grid-template-columns:1fr}main{padding:10px}.video{grid-template-columns:1fr 1fr}}
-.msg-status{letter-spacing:.1px}#deliveryNotice{position:sticky;top:6px;z-index:20;background:#075b87;border:1px solid #37d7ee;border-radius:10px;padding:12px;margin:8px 0;display:none}#deliveryNotice.show{display:block}
-</style></head><body><header><div><b><span class="brand">≈</span> RATEL WAVES</b><br><small>Private test environment • Egobell Digital System</small></div><span id="who" class="muted">Not signed in</span></header><main>
-<section id="auth" class="panel"><h2>Join the RATEL WAVES test</h2><p class="muted">Create your own account. Ask another tester to register separately on this same page.</p><label>Display name</label><input id="name" placeholder="Your name"><label>Email</label><input id="email" type="email" placeholder="you@example.com"><label>Password</label><input id="password" type="password" placeholder="At least 8 characters"><button class="btn" id="signup">Create account</button><button class="btn alt" id="login">Sign in</button><p id="authmsg" class="status" role="status" aria-live="polite"></p></section>
-<section id="app" class="hidden"><div id="deliveryNotice" role="status" aria-live="polite"></div><div class="tabs"><button class="btn alt" data-tab="chat">Messages <span id="inboxBadge" class="status"></span></button><button class="btn alt" data-tab="contacts">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn alt" id="enableAlerts">Enable alerts</button><button class="btn danger" id="logout">Sign out</button></div>
-<div id="contacts" class="panel hidden"><h3>Find another tester</h3><p class="muted">Find people by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Search name, nickname or Ratel ID"><button class="btn" id="find">Find user</button><div id="found"></div></div>
-<div id="chat" class="panel"><div class="grid"><aside><h3>Chats</h3><div id="convlist" class="muted">No conversations yet.</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="messages" class="chatbox"></div><div style="display:flex;gap:6px"><input id="message" placeholder="Write a message…" style="margin:5px 0"><button class="btn" id="send">Send</button></div></section></div></div>
-<div id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Calls use browser microphone/camera permissions and WebRTC peer connections. Test on two signed-in devices. HTTPS is required.</p><label>Call recipient name, nickname or Ratel ID</label><input id="callto" placeholder="Search name, @nickname or rw_..."><button class="btn" id="voice">Start voice call</button><button class="btn" id="videoCall">Start video call</button><div id="callstatus" class="status"></div><div class="video"><video id="local" autoplay muted playsinline></video><video id="remote" autoplay playsinline></video></div><button class="btn danger" id="hangup">End call</button><div id="incoming"></div></div>
-<div id="profile" class="panel hidden"><h3>Your account</h3><p id="profileinfo"></p><label>Nickname (others can find you with this)</label><input id="nickname" maxlength="32" placeholder="Choose a nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="nickstatus" class="status"></p><p class="muted">Share your Ratel ID with the other tester. People can also find you by your name or nickname.</p></div>
-</section><p class="muted" style="font-size:11px">Test build: account registration and messaging are connected to the RATEL WAVES test database. Carrier calling, PSTN numbers, wallet funding and Paystack are not enabled in this environment.</p></main>
-<script>window.addEventListener("error",e=>{const m=document.getElementById("authmsg");if(m)m.textContent="App loading error: "+(e.message||"Could not load the app script. Refresh and try again.");});window.addEventListener("unhandledrejection",e=>{const m=document.getElementById("authmsg");if(m)m.textContent="App error: "+(e.reason?.message||String(e.reason||"Unknown error"));});</script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071426"><title>RATEL WAVES</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}*{box-sizing:border-box}
+body{margin:0;background:#071426;color:#eaf3ff}header{position:sticky;top:0;z-index:5;padding:14px 18px;background:#091a30;border-bottom:1px solid #23415e;display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:800;letter-spacing:1.4px}.wave{color:#37d7ee}main{max-width:1000px;margin:auto;padding:16px}
+.panel{background:#0c2039;border:1px solid #244565;border-radius:16px;padding:16px;margin:12px 0}
+h2,h3{margin-top:5px}.muted,small{color:#92abc5}.btn{background:#168cff;border:0;border-radius:10px;padding:12px 15px;color:white;font-weight:700;cursor:pointer;margin:3px}.btn:disabled{opacity:.55}.alt{background:#153654;border:1px solid #315574}.danger{background:#84354a}
+input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;color:white;padding:13px;width:100%;margin:6px 0 12px;font:inherit}label{display:block}.hidden{display:none!important}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.grid{display:grid;grid-template-columns:270px 1fr;gap:14px}.chatbox{height:52vh;min-height:280px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#07182c;border-radius:12px}
+.bubble{background:#143b5c;padding:10px 13px;border-radius:13px;max-width:82%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.mine{align-self:flex-end;background:#075b87}
+.msg-status{display:block;text-align:right;font-size:11px;color:#b8d7ec;margin-top:5px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1d3b59}.row .btn{flex-shrink:0}
+#notice{display:none;background:#075b87;border:1px solid #37d7ee;padding:12px;border-radius:10px;margin:10px 0;cursor:pointer}#notice.show{display:block}.badge{color:#6fe2c6;font-weight:800}
+.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;min-height:160px;background:#020812;border-radius:10px}
+.status{color:#6fe2c6;min-height:20px;font-size:13px}
+@media(max-width:680px){main{padding:9px}.grid{grid-template-columns:1fr}.chatbox{height:48vh}.video{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div><div class="brand"><span class="wave">≈</span> RATEL WAVES</div><small>Egobell Digital System · Private test environment</small></div><span id="who" class="muted">Not signed in</span></header>
+<main>
+<section id="auth" class="panel"><h2>Welcome to RATEL WAVES</h2><p class="muted">Create an account or sign in to continue.</p>
+<label>Display name</label><input id="name" placeholder="Your name" autocomplete="name">
+<label>Email</label><input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+<label>Password</label><input id="password" type="password" placeholder="At least 8 characters" autocomplete="current-password">
+<button class="btn" id="signup">Create account</button><button class="btn alt" id="login">Sign in</button><p id="authmsg" class="status" aria-live="polite"></p></section>
+<section id="app" class="hidden">
+<div id="notice" role="status" aria-live="polite"></div>
+<nav class="tabs"><button class="btn alt" data-tab="inbox">Inbox <span id="unreadBadge" class="badge"></span></button><button class="btn alt" data-tab="people">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn alt" id="enableNotifications">Enable notifications</button><button class="btn danger" id="logout">Sign out</button></nav>
+<section id="inbox" class="panel"><h3>Your inbox</h3><p class="muted">New messages appear here automatically. Unread messages stay marked until you open them.</p><div class="grid"><aside><div id="chatList" class="muted">Loading inbox…</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="messages" class="chatbox"></div><div style="display:flex;gap:7px;align-items:center"><input id="message" placeholder="Write a message…" style="margin:7px 0"><button class="btn" id="send">Send</button></div><p id="chatStatus" class="status"></p></section></div></section>
+<section id="people" class="panel hidden"><h3>Find people</h3><p class="muted">Search by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Name, @nickname or rw_..."><button class="btn" id="find">Search</button><div id="results"></div></section>
+<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline></video><video id="remoteVideo" autoplay playsinline></video></div><button class="btn danger" id="hangup">End call</button></section>
+<section id="profile" class="panel hidden"><h3>My profile</h3><p id="profileInfo"></p><label>Nickname</label><input id="nickname" maxlength="32" placeholder="Choose a unique nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="profileStatus" class="status"></p></section>
+</section>
+<p class="muted" style="font-size:12px">Test environment: chat, inbox and browser-to-browser calling are being tested. Carrier/PSTN calls, number provisioning and Paystack wallet funding are not enabled. Browser notifications require permission; background delivery after the browser is fully closed requires a separately configured push service.</p>
+</main>
 <script type="module">
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-const sb=createClient('https://wppbwcmeusmgbvdpqgbi.supabase.co','sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg');
-const $=id=>document.getElementById(id);let user=null,profile=null,current=null,msgSub=null,receiptSub=null,notifySub=null,callSub=null,rtc=null,localStream=null,activeCall=null,signalSub=null,seenSignals=new Set(),receiptCache={};
-function say(id,t){$(id).textContent=t}function show(id,on){$(id).classList.toggle('hidden',!on)}
-async function boot(){if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});const {data:{session}}=await sb.auth.getSession();if(session)await enter(session.user);sb.auth.onAuthStateChange((_e,s)=>{if(s?.user&&!user)enter(s.user);});}
-async function enter(u){user=u;const {data:p}=await sb.from('profiles').select('*').eq('id',u.id).single();profile=p;show('auth',false);show('app',true);$('who').textContent=p?.display_name||u.email; $('profileinfo').innerHTML='Display name: '+(p?.display_name||'')+'<br>Ratel ID: <b>'+p?.ratel_id+'</b><br>Email: '+u.email;$('nickname').value=p?.nickname||'';await loadConversations();await refreshUnreadInbox();subscribeIncoming();subscribeMessageNotifications();startDeliveryWatch();}
-$('signup').onclick=async()=>{const b=$('signup');b.disabled=true;say('authmsg','Connecting securely and creating your account…');try{const email=$('email').value.trim(),password=$('password').value;if(!email||!password){say('authmsg','Please enter your email address and password.');return}if(password.length<8){say('authmsg','Your password must contain at least 8 characters.');return}const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:$('name').value.trim()||'Ratel User'}}});if(error){say('authmsg','Registration failed: '+error.message);return}if(data.session){say('authmsg','Account created. Opening your RATEL WAVES account…');await enter(data.user)}else if(data.user?.identities?.length===0){say('authmsg','An account with this email may already exist. Try Sign in instead.')}else{say('authmsg','Registration request accepted. Check your email inbox and spam folder for the confirmation link, then return here to sign in.')}}catch(e){say('authmsg','Could not complete registration: '+(e?.message||String(e)))}finally{b.disabled=false}};
-$('login').onclick=async()=>{const b=$('login');b.disabled=true;say('authmsg','Signing in…');try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say('authmsg','Sign in failed: '+error.message);return}await enter(data.user)}catch(e){say('authmsg','Sign in error: '+(e?.message||String(e)))}finally{b.disabled=false}};
-$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};\n$('enableAlerts').onclick=async()=>{if(!('Notification' in window)){alert('This browser does not support web notifications. Keep RATEL WAVES open to receive in-app alerts.');return}const permission=await Notification.requestPermission();if(permission==='granted'){alert('Browser notifications enabled. Keep RATEL WAVES signed in to receive incoming message and call alerts.')}else{alert('Notifications are blocked by the browser. You will still see unread message badges while RATEL WAVES is open.')}};
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const supabaseUrl='https://wppbwcmeusmgbvdpqgbi.supabase.co';
+const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
+const sb=createClient(supabaseUrl,supabaseKey);
+const $=id=>document.getElementById(id);
+let user=null,profile=null,currentConversation=null,messageChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];
+function say(id,msg){$(id).textContent=msg}
+function show(id,visible){$(id).classList.toggle('hidden',!visible)}
+function tab(id){['inbox','people','calls','profile'].forEach(x=>show(x,x===id))}
+function escapeText(value){return String(value??'')}
+function notify(title,body,onclick){if('Notification'in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body});if(onclick)n.onclick=()=>{window.focus();onclick();n.close()}}catch(e){console.warn('Notification unavailable',e)}}}
+function showNotice(text,action){const n=$('notice');n.textContent=text;n.classList.add('show');n.onclick=()=>{if(action)action();n.classList.remove('show')}}
+async function boot(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(session)await enter(session.user);
+ sb.auth.onAuthStateChange((event,session)=>{if(session?.user&&!user)enter(session.user);if(event==='SIGNED_OUT'&&user)location.reload()});
+}
+async function enter(u){
+ user=u;
+ const {data:p,error}=await sb.from('profiles').select('*').eq('id',u.id).single();
+ if(error||!p){say('authmsg','Could not load your profile: '+(error?.message||'Profile missing'));return}
+ profile=p;show('auth',false);show('app',true);$('who').textContent=p.display_name||u.email;
+ $('profileInfo').textContent='Display name: '+(p.display_name||'')+' · Ratel ID: '+p.ratel_id;
+ $('nickname').value=p.nickname||'';
+ await loadInbox();await refreshUnread();subscribeToMessages();subscribeToCalls();startPolling();
+}
+$('signup').onclick=async()=>{
+ const b=$('signup');b.disabled=true;say('authmsg','Creating your account…');
+ try{const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<8){say('authmsg','Enter a valid email and a password of at least 8 characters.');return}
+ const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:$('name').value.trim()||'Ratel User'}}});
+ if(error){say('authmsg','Registration failed: '+error.message);return}
+ if(data.session)await enter(data.user);else say('authmsg','Check your email for the confirmation link, then return and sign in.');
+ }catch(e){say('authmsg','Registration error: '+e.message)}finally{b.disabled=false}
+};
+$('login').onclick=async()=>{
+ const b=$('login');b.disabled=true;say('authmsg','Signing in…');
+ try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){say('authmsg','Sign in failed: '+error.message);return}await enter(data.user)}
+ catch(e){say('authmsg','Sign in error: '+e.message)}finally{b.disabled=false}
+};
+$('logout').onclick=async()=>{await sb.auth.signOut()};
+$('enableNotifications').onclick=async()=>{if(!('Notification'in window)){alert('This browser does not support notifications. In-app unread badges still work while the app is open.');return}const p=await Notification.requestPermission();alert(p==='granted'?'Browser notifications enabled.':'Notifications were not enabled. Check browser site settings.')};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('saveNickname').onclick=async()=>{
  const nickname=$('nickname').value.trim().replace(/^@/,'');
- if(nickname.length<2)return say('nickstatus','Nickname must be at least 2 characters.');
+ if(nickname.length<2){say('profileStatus','Nickname must be at least 2 characters.');return}
  const {error}=await sb.from('profiles').update({nickname}).eq('id',user.id);
- if(error)return say('nickstatus','Could not save nickname: '+error.message);
- profile.nickname=nickname;say('nickstatus','Nickname saved. People can now find you using @'+nickname+'.');
+ if(error){say('profileStatus','Could not save nickname: '+error.message);return}
+ profile.nickname=nickname;say('profileStatus','Nickname saved. People can find you using @'+nickname+'.');
 };
-let deliveryTimer=null,lastDeliveryCheck=new Date().toISOString(),knownIncoming=new Set(),knownCalls=new Set(),noticeTimer=null;
-function showDeliveryNotice(text,conversationId=null){const n=$('deliveryNotice');n.textContent=text;n.classList.add('show');n.onclick=()=>{if(conversationId){show('chat',true);show('contacts',false);show('calls',false);show('profile',false);openConversation(conversationId,'New message');}n.classList.remove('show')};clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.classList.remove('show'),9000);}
-async function startDeliveryWatch(){
- if(deliveryTimer)clearInterval(deliveryTimer);
- lastDeliveryCheck=new Date().toISOString();
- // Polling is a fallback so delivery does not depend on a successful Realtime websocket.
- deliveryTimer=setInterval(async()=>{
-  if(!user||document.visibilityState==='prerender')return;
-  try{
-   const {data:members}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
-   const ids=(members||[]).map(x=>x.conversation_id);
-   if(ids.length){
-    const {data:incoming,error}=await sb.from('messages').select('id,conversation_id,sender_id,body,created_at').in('conversation_id',ids).neq('sender_id',user.id).gt('created_at',lastDeliveryCheck).order('created_at',{ascending:true}).limit(100);
-    if(!error){
-     for(const m of incoming||[]){
-      if(knownIncoming.has(m.id))continue;knownIncoming.add(m.id);
-      const stamp=new Date().toISOString();
-      await sb.from('message_receipts').update({delivered_at:stamp,...(current===m.conversation_id?{read_at:stamp}:{})}).eq('message_id',m.id).eq('user_id',user.id);
-      if(current===m.conversation_id){appendMessage(m);await markMessageRead(m.id);}
-      else{
-       const {data:sender}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();
-       const label=(sender?.display_name||'Someone')+': '+(m.body||'Sent you a message');
-       showDeliveryNotice(label,m.conversation_id);
-       if('Notification' in window&&Notification.permission==='granted'){
-        try{const n=new Notification('RATEL WAVES · '+(sender?.display_name||'New message'),{body:m.body||'You have a new message.'});n.onclick=()=>{window.focus();showDeliveryNotice(label,m.conversation_id);};}catch(_){}
-       }
-      }
-     }
-     if(incoming?.length){lastDeliveryCheck=incoming[incoming.length-1].created_at;await loadConversations();}
-    }
-   }
-   const {data:calls}=await sb.from('call_sessions').select('*').eq('callee_id',user.id).eq('status','ringing').order('created_at',{ascending:false}).limit(5);
-   for(const call of calls||[]){if(!knownCalls.has(call.id)){knownCalls.add(call.id);await renderIncomingCall(call);}}
-  }catch(e){console.warn('Delivery fallback check failed',e);}
- },4000);
+async function searchPeople(term){
+ const q=term.trim().replace(/^@/,'');if(!q)return {data:[],error:null};
+ const safe=q.replace(/[,%()]/g,' ').trim();
+ return await sb.from('profiles').select('id,display_name,nickname,ratel_id').or('display_name.ilike.%'+safe+'%,nickname.ilike.%'+safe+'%,ratel_id.ilike.%'+safe+'%').limit(25);
 }
-async function renderIncomingCall(c){
- if(activeCall===c.id||$('incoming').dataset.callId===c.id)return;
- const {data:caller}=await sb.from('profiles').select('display_name,ratel_id').eq('id',c.caller_id).maybeSingle();
- $('incoming').dataset.callId=c.id;
- $('incoming').innerHTML='';
- const panel=document.createElement('div');panel.className='panel';
- const label=document.createElement('b');label.textContent='Incoming '+c.call_type+' call from '+(caller?.display_name||'RATEL WAVES user');
- const accept=document.createElement('button');accept.className='btn';accept.textContent='Accept';
- const reject=document.createElement('button');reject.className='btn danger';reject.textContent='Decline';
- panel.append(label,document.createElement('br'),accept,reject);$('incoming').append(panel);const banner=$('deliveryNotice');banner.textContent='Incoming '+c.call_type+' call from '+(caller?.display_name||'RATEL WAVES user')+' — tap to answer';banner.classList.add('show');banner.onclick=()=>{show('calls',true);show('chat',false);show('contacts',false);show('profile',false);$('calls').scrollIntoView({behavior:'smooth',block:'start'});};
- if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Incoming RATEL WAVES '+c.call_type+' call',{body:'Call from '+(caller?.display_name||'RATEL WAVES user')})}catch(_){}}
- accept.onclick=async()=>{show('calls',true);seenSignals.clear();activeCall=c.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',c.id);await createPeer(c.id,false,c.call_type==='video');say('callstatus','Connecting '+c.call_type+' call…');$('incoming').innerHTML='';};
- reject.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',c.id);$('incoming').innerHTML='';};
+$('find').onclick=async()=>{
+ say('results','Searching…');const {data,error}=await searchPeople($('lookup').value);
+ if(error){say('results','Search failed: '+error.message);return}
+ const matches=(data||[]).filter(p=>p.id!==user.id);$('results').innerHTML='';
+ if(!matches.length){say('results','No matching user found. Try their name, nickname or full Ratel ID.');return}
+ matches.forEach(person=>{
+  const row=document.createElement('div');row.className='row';const detail=document.createElement('span');
+  const title=document.createElement('b');title.textContent=person.display_name||'Ratel user';
+  const sub=document.createElement('small');sub.textContent=(person.nickname?'@'+person.nickname+' · ':'')+person.ratel_id;
+  detail.append(title,document.createElement('br'),sub);
+  const btn=document.createElement('button');btn.className='btn';btn.textContent='Message';btn.onclick=()=>openDirect(person);
+  row.append(detail,btn);$('results').append(row);
+ });
+};
+async function openDirect(person){
+ if(!person?.id||person.id===user.id)return;
+ const {data:conversationId,error}=await sb.rpc('create_direct_conversation',{p_other_user:person.id});
+ if(error){alert('Could not open chat: '+error.message);return}
+ if(!conversationId){alert('The conversation could not be created.');return}
+ const {data:conversation,error:loadError}=await sb.from('conversations').select('id,title').eq('id',conversationId).single();
+ if(loadError){alert('Could not load chat: '+loadError.message);return}
+ tab('inbox');await loadInbox();await openConversation(conversation.id,person.display_name||person.nickname||'Direct conversation');
+ $('message').focus();$('inbox').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async function subscribeMessageNotifications(){
- if(notifySub)sb.removeChannel(notifySub);
- notifySub=sb.channel('all-incoming-messages-'+user.id)
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},async payload=>{
-  const m=payload.new;if(m.sender_id===user.id)return;
-  const now=new Date().toISOString();
-  const update={delivered_at:now};
-  if(current===m.conversation_id)update.read_at=now;
-  await sb.from('message_receipts').update(update).eq('message_id',m.id).eq('user_id',user.id);
-  if(current!==m.conversation_id){
-   if('Notification' in window && Notification.permission==='granted'){
-    const n=new Notification('New RATEL WAVES message',{body:'You have a new message.'});
-    n.onclick=()=>{window.focus();openConversation(m.conversation_id,'New message');n.close()};
-   }else{
-    document.title='New message • RATEL WAVES';
-   }
+async function loadInbox(){
+ const {data:members,error}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+ if(error){say('chatList','Could not load inbox: '+error.message);return}
+ const ids=(members||[]).map(x=>x.conversation_id);
+ if(!ids.length){say('chatList','Your inbox is empty. Use Find people to start a chat.');say('unreadBadge','');return}
+ const {data:conversations,error:convError}=await sb.from('conversations').select('id,title,created_at').in('id',ids).order('created_at',{ascending:false});
+ if(convError){say('chatList','Could not load conversations: '+convError.message);return}
+ const {data:receipts}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
+ const unreadIds=(receipts||[]).map(x=>x.message_id);let counts={};
+ if(unreadIds.length){const {data:msgs}=await sb.from('messages').select('id,conversation_id').in('id',unreadIds);(msgs||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1)}
+ const total=Object.values(counts).reduce((a,b)=>a+b,0);say('unreadBadge',total?'('+total+')':'');
+ $('chatList').innerHTML='';
+ for(const c of conversations||[]){
+  const row=document.createElement('button');row.className='btn alt';row.style='display:block;width:100%;text-align:left;margin:5px 0';
+  row.textContent=(c.title||'Direct conversation')+(counts[c.id]?' · '+counts[c.id]+' unread':'');
+  row.onclick=()=>openConversation(c.id,c.title||'Direct conversation');$('chatList').append(row);
+ }
+}
+async function refreshUnread(){
+ const {data:receipts}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
+ if(!receipts?.length)return;
+ const ids=receipts.map(x=>x.message_id);const {data:messages}=await sb.from('messages').select('id,conversation_id,sender_id,body,created_at').in('id',ids).order('created_at',{ascending:false}).limit(1);
+ if(messages?.[0]){const m=messages[0];const {data:p}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();showNotice('You have '+receipts.length+' unread message(s)'+(p?.display_name?' · latest from '+p.display_name:''),()=>openConversation(m.conversation_id,p?.display_name||'New message'))}
+}
+async function openConversation(id,title){
+ currentConversation=id;say('chatTitle',title);receiptMap.clear();
+ if(messageChannel)sb.removeChannel(messageChannel);if(receiptChannel)sb.removeChannel(receiptChannel);
+ const {data:messages,error}=await sb.from('messages').select('*').eq('conversation_id',id).order('created_at',{ascending:true});
+ if(error){say('chatStatus','Could not load messages: '+error.message);return}
+ const messageIds=(messages||[]).map(m=>m.id);
+ if(messageIds.length){const {data:receipts}=await sb.from('message_receipts').select('message_id,user_id,delivered_at,read_at').in('message_id',messageIds);(receipts||[]).forEach(r=>receiptMap.set(r.message_id,r))}
+ $('messages').innerHTML='';(messages||[]).forEach(renderMessage);
+ const unread=(messages||[]).filter(m=>m.sender_id!==user.id).map(m=>m.id);if(unread.length)await markRead(unread);
+ messageChannel=sb.channel('chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},async payload=>{
+  const m=payload.new;renderMessage(m);if(m.sender_id!==user.id)await markRead([m.id]);
+ }).subscribe();
+ receiptChannel=sb.channel('receipts-'+id).on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},payload=>{
+  const r=payload.new;if(r?.message_id){receiptMap.set(r.message_id,r);updateReceipt(r.message_id)}
+ }).subscribe();
+ await loadInbox();
+}
+function receiptText(id){const r=receiptMap.get(id);if(!r)return 'Sent ✓';if(r.read_at)return 'Read ✓✓';if(r.delivered_at)return 'Delivered ✓✓';return 'Sent ✓'}
+function renderMessage(m){
+ if(document.querySelector('[data-message="'+m.id+'"]')){updateReceipt(m.id);return}
+ const node=document.createElement('div');node.className='bubble'+(m.sender_id===user.id?' mine':'');node.dataset.message=m.id;
+ const body=document.createElement('div');body.textContent=m.body||'['+(m.message_type||'message')+']';node.append(body);
+ if(m.sender_id===user.id){const status=document.createElement('small');status.className='msg-status';status.textContent=receiptText(m.id);node.append(status)}
+ $('messages').append(node);$('messages').scrollTop=$('messages').scrollHeight;
+}
+function updateReceipt(id){const node=document.querySelector('[data-message="'+id+'"] .msg-status');if(node)node.textContent=receiptText(id)}
+async function markRead(ids){
+ if(!ids.length)return;const now=new Date().toISOString();
+ const {error}=await sb.from('message_receipts').update({delivered_at:now,read_at:now}).eq('user_id',user.id).in('message_id',ids);
+ if(error)console.warn('Could not mark messages read',error);
+ await loadInbox();
+}
+$('send').onclick=async()=>{
+ const body=$('message').value.trim();if(!body||!currentConversation)return;
+ const btn=$('send');btn.disabled=true;say('chatStatus','Sending…');
+ const {data,error}=await sb.from('messages').insert({conversation_id:currentConversation,sender_id:user.id,body,message_type:'text'}).select().single();
+ btn.disabled=false;if(error){say('chatStatus','Message not sent: '+error.message);return}
+ $('message').value='';say('chatStatus','');renderMessage(data);await loadInbox();
+};
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('send').click()}});
+function subscribeToMessages(){
+ if(messageChannel)sb.removeChannel(messageChannel);
+ messageChannel=sb.channel('user-inbox-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},async payload=>{
+  const m=payload.new;if(m.sender_id===user.id||seenMessageIds.has(m.id))return;seenMessageIds.add(m.id);
+  const {data:membership}=await sb.from('conversation_members').select('conversation_id').eq('conversation_id',m.conversation_id).eq('user_id',user.id).maybeSingle();
+  if(!membership)return;
+  if(currentConversation===m.conversation_id){renderMessage(m);await markRead([m.id])}
+  else{
+   const {data:sender}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();
+   const who=sender?.display_name||'Someone';showNotice('New message from '+who+': '+(m.body||'Open your inbox'),()=>openConversation(m.conversation_id,who));
+   notify('RATEL WAVES · '+who,m.body||'You have a new message',()=>openConversation(m.conversation_id,who));
+   await loadInbox();
   }
  }).subscribe();
 }
-
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{['chat','contacts','calls','profile'].forEach(x=>show(x,x===b.dataset.tab))});
-$('find').onclick=async()=>{
- const term=$('lookup').value.trim();
- if(!term)return say('found','Enter a name, nickname or Ratel ID.');
- say('found','Searching RATEL WAVES…');
- const safe=term.replace(/[,%()]/g,' ').trim();
- const {data,error}=await sb.from('profiles').select('id,display_name,nickname,ratel_id').or('display_name.ilike.%'+safe+'%,nickname.ilike.%'+safe+'%,ratel_id.ilike.%'+safe+'%').limit(20);
- if(error)return say('found','Search failed: '+error.message);
- const matches=(data||[]).filter(x=>x.id!==user.id);
- if(!matches.length)return say('found','No matching users. Try their full name, nickname or Ratel ID.');
- $('found').innerHTML='';
- matches.forEach(person=>{
-  const row=document.createElement('div');row.className='row';row.style='justify-content:space-between;padding:10px 0;border-bottom:1px solid #244465';
-  const details=document.createElement('span');
-  const name=document.createElement('b');name.textContent=person.display_name||'Ratel user';
-  const meta=document.createElement('small');meta.textContent=(person.nickname?'@'+person.nickname+' · ':'')+(person.ratel_id||'');
-  details.append(name,document.createElement('br'),meta);
-  const button=document.createElement('button');button.className='btn';button.textContent='Message';button.onclick=()=>openDirect(person);
-  row.append(details,button);$('found').append(row);
- });
-};
-async function openDirect(other){
- if(!other?.id||other.id===user.id){alert('Please select another RATEL WAVES user.');return;}
- const button=[...document.querySelectorAll('#found button')].find(b=>b.textContent==='Message');
- if(button){button.disabled=true;button.textContent='Opening…';}
+async function pollInbox(){
+ if(!user)return;
  try{
-  const {data:conversationId,error}=await sb.rpc('create_direct_conversation',{p_other_user:other.id});
+  await loadInbox();
+  const {data:calls}=await sb.from('call_sessions').select('*').eq('callee_id',user.id).eq('status','ringing').order('created_at',{ascending:false}).limit(5);
+  for(const c of calls||[])if(!seenCallIds.has(c.id)){seenCallIds.add(c.id);await showIncomingCall(c)}
+ }catch(e){console.warn('Inbox polling failed',e)}
+}
+function startPolling(){if(pollHandle)clearInterval(pollHandle);pollInbox();pollHandle=setInterval(pollInbox,3500)}
+async function subscribeToCalls(){
+ if(callChannel)sb.removeChannel(callChannel);
+ callChannel=sb.channel('calls-for-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+user.id},async payload=>{if(payload.new.status==='ringing'&&!seenCallIds.has(payload.new.id)){seenCallIds.add(payload.new.id);await showIncomingCall(payload.new)}}).subscribe();
+}
+async function showIncomingCall(call){
+ if(activeCallId===call.id)return;
+ const {data:caller}=await sb.from('profiles').select('display_name,ratel_id').eq('id',call.caller_id).maybeSingle();
+ const name=caller?.display_name||'RATEL WAVES user';showNotice('Incoming '+call.call_type+' call from '+name,()=>{tab('calls');$('calls').scrollIntoView({behavior:'smooth'})});
+ notify('Incoming RATEL WAVES '+call.call_type+' call',name+' is calling',()=>{tab('calls');$('calls').scrollIntoView({behavior:'smooth'})});
+ $('incoming').innerHTML='';const box=document.createElement('div');box.className='panel';
+ const label=document.createElement('b');label.textContent='Incoming '+call.call_type+' call · '+name;
+ const accept=document.createElement('button');accept.className='btn';accept.textContent='Accept';
+ const decline=document.createElement('button');decline.className='btn danger';decline.textContent='Decline';
+ box.append(label,document.createElement('br'),accept,decline);$('incoming').append(box);
+ accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video')}catch(e){say('callStatus','Could not answer: '+e.message)}};
+ decline.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',call.id);box.remove()};
+}
+async function setupPeer(callId,isCaller,video){
+ remoteIceQueue=[];pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ pc.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
+ pc.ontrack=e=>{$('remoteVideo').srcObject=e.streams[0];say('callStatus','Media connected')};
+ pc.onconnectionstatechange=()=>{if(!pc)return;if(pc.connectionState==='connected')say('callStatus','Call connected');if(pc.connectionState==='failed')say('callStatus','Connection failed. A TURN relay is required on some mobile networks; try another network for this test.');if(pc.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
+ localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});
+ $('localVideo').srcObject=localStream;localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
+ if(signalChannel)sb.removeChannel(signalChannel);
+ signalChannel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
+ if(isCaller){
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer});
   if(error)throw new Error(error.message);
-  if(!conversationId)throw new Error('The server did not return a conversation ID.');
-  // Switch away from Find people before rendering the conversation.
-  ['chat','contacts','calls','profile'].forEach(id=>show(id,id==='chat'));
-  const {data:existing,error:loadError}=await sb.from('conversations').select('id,title').eq('id',conversationId).single();
-  if(loadError)throw new Error('Conversation was created but could not be loaded: '+loadError.message);
-  await loadConversations();
-  await openConversation(existing.id,other.display_name||other.nickname||'Direct conversation');
-  $('message').focus();
-  $('chat').scrollIntoView({behavior:'smooth',block:'start'});
- }catch(error){
-  alert('Could not open direct message: '+error.message);
- }finally{
-  if(button){button.disabled=false;button.textContent='Message';}
+  say('callStatus','Calling… waiting for the other person to answer.');
+ }else{
+  const {data:signals,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');
+  if(error)throw new Error(error.message);
+  const offer=(signals||[]).find(s=>s.signal_type==='offer'&&s.sender_id!==user.id);
+  if(!offer)throw new Error('Call invitation not found. Please ask the caller to call again.');
+  await pc.setRemoteDescription(offer.payload);
+  for(const s of signals||[])if(s.signal_type==='ice'&&s.sender_id!==user.id&&s.payload){try{await pc.addIceCandidate(s.payload)}catch(e){console.warn(e)}}
+  const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+  const {error:answerError}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
+  if(answerError)throw new Error(answerError.message);
+  say('callStatus','Answer sent. Connecting…');
  }
 }
-async function loadConversations(){const {data:m}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);let ids=(m||[]).map(x=>x.conversation_id);if(!ids.length){$('convlist').textContent='No conversations yet. Use Find people to start one.';$('inboxBadge').textContent='';return;}const {data:c}=await sb.from('conversations').select('*').in('id',ids).order('created_at',{ascending:false});const {data:unread}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);const unreadIds=(unread||[]).map(x=>x.message_id);let counts={};if(unreadIds.length){const {data:msgs}=await sb.from('messages').select('id,conversation_id').in('id',unreadIds);(msgs||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1)}const total=Object.values(counts).reduce((a,b)=>a+b,0);$('inboxBadge').textContent=total?'• '+total+' unread':'';$('convlist').innerHTML='';for(const item of c||[]){let b=document.createElement('button');b.className='btn alt';b.style='display:block;width:100%;text-align:left;margin:5px 0';b.textContent=(item.title||'Direct conversation')+(counts[item.id]?'   • '+counts[item.id]+' unread':'');b.onclick=()=>openConversation(item.id,b.textContent.replace(/\s+• \d+ unread$/,''));$('convlist').append(b)}}
-async function refreshUnreadInbox(){await loadConversations();const {data:r}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);if(r?.length){const ids=r.map(x=>x.message_id);const {data:m}=await sb.from('messages').select('id,conversation_id,sender_id,body').in('id',ids).order('created_at',{ascending:false}).limit(1);if(m?.[0]){const {data:p}=await sb.from('profiles').select('display_name').eq('id',m[0].sender_id).maybeSingle();showDeliveryNotice('You have '+r.length+' unread message'+(r.length===1?'':'s')+(p?.display_name?' · latest from '+p.display_name:''),m[0].conversation_id)}}}
-async function openConversation(id,title){
- current=id;$('chatTitle').textContent=title;receiptCache={};
- await loadMessages();
- if(msgSub)sb.removeChannel(msgSub);
- if(receiptSub)sb.removeChannel(receiptSub);
- msgSub=sb.channel('msgs-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},async payload=>{
-  const m=payload.new;appendMessage(m);
-  if(m.sender_id!==user.id)await markMessageRead(m.id);
- }).subscribe((status)=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Message realtime subscription:',status)});
- receiptSub=sb.channel('receipts-'+id).on('postgres_changes',{event:'*',schema:'public',table:'message_receipts'},payload=>{
-  const r=payload.new;if(!r||!r.message_id)return;receiptCache[r.message_id]=r;refreshMessageStatus(r.message_id);
- }).subscribe();
+async function processSignal(s){
+ if(!pc||s.sender_id===user.id)return;
+ try{
+  if(s.signal_type==='answer'&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(s.payload);
+  else if(s.signal_type==='ice'&&s.payload){if(pc.remoteDescription)await pc.addIceCandidate(s.payload);else remoteIceQueue.push(s.payload)}
+  else if(s.signal_type==='hangup')await finishCall(false);
+ }catch(e){console.warn('Signal handling failed',e);say('callStatus','Call setup error: '+e.message)}
 }
-async function loadMessages(){
- const {data,error}=await sb.from('messages').select('*').eq('conversation_id',current).order('created_at');
- if(error){alert('Could not load messages: '+error.message);return}
- $('messages').innerHTML='';
- const ids=(data||[]).map(m=>m.id);
- if(ids.length){
-  const {data:receipts}=await sb.from('message_receipts').select('message_id,user_id,delivered_at,read_at').in('message_id',ids);
-  (receipts||[]).forEach(r=>receiptCache[r.message_id]=r);
- }
- (data||[]).forEach(appendMessage);
- const incoming=(data||[]).filter(m=>m.sender_id!==user.id).map(m=>m.id);
- if(incoming.length)await markMessagesRead(incoming);
+async function startCall(video){
+ const term=$('callSearch').value.trim();if(!term){say('callStatus','Enter a name, nickname or Ratel ID first.');return}
+ const {data:matches,error}=await searchPeople(term);
+ if(error){say('callStatus','Search failed: '+error.message);return}
+ const targets=(matches||[]).filter(p=>p.id!==user.id);
+ if(!targets.length){say('callStatus','No matching user. Search by full name, nickname or Ratel ID.');return}
+ if(targets.length>1){say('callStatus','Several users match. Please use a unique nickname or Ratel ID.');return}
+ const target=targets[0];const {data:call,error:callError}=await sb.from('call_sessions').insert({caller_id:user.id,callee_id:target.id,call_type:video?'video':'voice',status:'ringing'}).select().single();
+ if(callError){say('callStatus','Could not start call: '+callError.message);return}
+ activeCallId=call.id;say('callStatus','Calling '+target.display_name+'…');
+ try{await setupPeer(call.id,true,video)}catch(e){say('callStatus','Call could not start: '+e.message);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id);await finishCall(false)}
 }
-function receiptLabel(id){
- const r=receiptCache[id];
- if(!r)return 'Sent ✓';
- if(r.read_at)return 'Read ✓✓';
- if(r.delivered_at)return 'Delivered ✓✓';
- return 'Sent ✓';
-}
-function refreshMessageStatus(id){
- const node=document.querySelector('[data-mid="'+id+'"] .msg-status');
- if(node)node.textContent=receiptLabel(id);
-}
-function appendMessage(m){
- if(document.querySelector('[data-mid="'+m.id+'"]')){refreshMessageStatus(m.id);return}
- const d=document.createElement('div');d.className='bubble'+(m.sender_id===user.id?' mine':'');d.dataset.mid=m.id;
- const body=document.createElement('div');body.textContent=m.body||'['+m.message_type+']';d.append(body);
- if(m.sender_id===user.id){const status=document.createElement('small');status.className='msg-status';status.textContent=receiptLabel(m.id);status.style='display:block;text-align:right;font-size:10px;opacity:.8;margin-top:4px';d.append(status)}
- $('messages').append(d);$('messages').scrollTop=$('messages').scrollHeight;
-}
-async function markMessageRead(id){
- const now=new Date().toISOString();
- await sb.from('message_receipts').update({delivered_at:now,read_at:now}).eq('message_id',id).eq('user_id',user.id);
-}
-async function markMessagesRead(ids){
- if(!ids.length)return;
- const now=new Date().toISOString();
- await sb.from('message_receipts').update({delivered_at:now,read_at:now}).in('message_id',ids).eq('user_id',user.id);
-}
-$('send').onclick=async()=>{
- const body=$('message').value.trim();if(!current||!body)return;
- const b=$('send');b.disabled=true;
- const {data,error}=await sb.from('messages').insert({conversation_id:current,sender_id:user.id,body}).select().single();
- b.disabled=false;
- if(error){alert('Message was not sent: '+error.message);return}
- $('message').value='';appendMessage(data);
-};
-$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
-async function createPeer(callId,initiator,video){
- let pendingIce=[];
- rtc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- rtc.onicecandidate=e=>{if(e.candidate)sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
- rtc.ontrack=e=>{$('remote').srcObject=e.streams[0];say('callstatus','Connected — '+(video?'video':'voice')+' call active')};
- rtc.onconnectionstatechange=()=>{if(rtc?.connectionState==='failed')say('callstatus','Call connection failed. This network may require a TURN relay; try another network.');else if(rtc?.connectionState==='connected')say('callstatus','Connected — '+(video?'video':'voice')+' call active')};
- localStream=await navigator.mediaDevices.getUserMedia({audio:true,video});
- $('local').srcObject=localStream;localStream.getTracks().forEach(t=>rtc.addTrack(t,localStream));
- if(signalSub)sb.removeChannel(signalSub);
- signalSub=sb.channel('rtc-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async p=>{
-  const s=p.new;if(s.sender_id===user.id||seenSignals.has(s.id))return;seenSignals.add(s.id);
-  try{
-   if(s.signal_type==='offer'){
-    await rtc.setRemoteDescription(s.payload);
-    for(const candidate of pendingIce.splice(0))await rtc.addIceCandidate(candidate);
-    const answer=await rtc.createAnswer();await rtc.setLocalDescription(answer);
-    await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
-   }else if(s.signal_type==='answer'){
-    await rtc.setRemoteDescription(s.payload);
-    for(const candidate of pendingIce.splice(0))await rtc.addIceCandidate(candidate);
-   }else if(s.signal_type==='ice'&&s.payload){
-    if(rtc.remoteDescription)await rtc.addIceCandidate(s.payload);else pendingIce.push(s.payload);
-   }else if(s.signal_type==='hangup'){endCall(false)}
-  }catch(err){say('callstatus','Call setup error: '+err.message)}
- }).subscribe();
- if(!initiator){
-  const {data:prior,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');
-  if(error)throw new Error('Could not retrieve call invitation: '+error.message);
-  const offer=(prior||[]).find(s=>s.sender_id!==user.id&&s.signal_type==='offer');
-  if(!offer)throw new Error('The caller invitation has not arrived yet. Please decline and try again.');
-  seenSignals.add(offer.id);await rtc.setRemoteDescription(offer.payload);
-  for(const s of prior||[]){if(s.sender_id!==user.id&&s.signal_type==='ice'&&s.payload){seenSignals.add(s.id);try{await rtc.addIceCandidate(s.payload)}catch(_){}}}
-  for(const candidate of pendingIce.splice(0))await rtc.addIceCandidate(candidate);
-  const answer=await rtc.createAnswer();await rtc.setLocalDescription(answer);
-  await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
- }
- if(initiator){const offer=await rtc.createOffer();await rtc.setLocalDescription(offer);await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer})}
-}
-async function startCall(video){const term=$('callto').value.trim();if(!term)return alert('Enter the person’s name, nickname or Ratel ID.');const safe=term.replace(/[,%()]/g,' ').trim();const {data:matches,error:lookupError}=await sb.from('profiles').select('id,display_name,nickname,ratel_id').or('ratel_id.ilike.%'+safe+'%,display_name.ilike.%'+safe+'%,nickname.ilike.%'+safe+'%').limit(10);if(lookupError)return alert('Could not find caller: '+lookupError.message);const targets=(matches||[]).filter(x=>x.id!==user.id);if(!targets.length)return alert('No RATEL WAVES user found. Try their full name, nickname or Ratel ID.');if(targets.length>1)return alert('More than one user matches. Enter their unique Ratel ID or a more specific name.');const target=targets[0];const {data:c,error}=await sb.from('call_sessions').insert({caller_id:user.id,callee_id:target.id,call_type:video?'video':'voice',status:'ringing'}).select().single();if(error)return alert('Could not start call: '+error.message);activeCall=c.id;seenSignals.clear();say('callstatus','Calling '+target.display_name+'… the other device will show an incoming call.');try{await createPeer(c.id,true,video)}catch(e){await sb.from('call_sessions').update({status:'failed'}).eq('id',c.id);say('callstatus','Could not access microphone/camera: '+e.message);alert('Allow microphone'+(video?' and camera':'')+' access, then try again.')}}
 $('voice').onclick=()=>startCall(false);$('videoCall').onclick=()=>startCall(true);
-async function subscribeIncoming(){if(callSub)sb.removeChannel(callSub);callSub=sb.channel('incoming-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+user.id},async p=>{let c=p.new;if(c.status==='ringing')await renderIncomingCall(c)}).subscribe()}
-async function endCall(send=true){if(send&&activeCall)await sb.from('rtc_signals').insert({call_id:activeCall,sender_id:user.id,signal_type:'hangup',payload:{}});if(rtc){rtc.close();rtc=null}if(localStream)localStream.getTracks().forEach(t=>t.stop());$('local').srcObject=null;$('remote').srcObject=null;if(activeCall)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',activeCall);activeCall=null;say('callstatus','Call ended.')}
-$('hangup').onclick=()=>endCall(true);
-boot();
-</script></body></html>
+async function finishCall(sendSignal=true){
+ const id=activeCallId;if(sendSignal&&id)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
+ if(pc){pc.close();pc=null}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
+ $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;
+ if(id)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
+ activeCallId=null;say('callStatus','Call ended.');
+}
+$('hangup').onclick=()=>finishCall(true);
+boot().catch(e=>say('authmsg','Application error: '+e.message));
+</script>
+</body></html>
