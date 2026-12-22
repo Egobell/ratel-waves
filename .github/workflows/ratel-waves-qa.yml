@@ -1,0 +1,42 @@
+name: RATEL WAVES QA
+on:
+  push:
+    branches: ["qa/**"]
+  pull_request:
+    branches: ["main"]
+jobs:
+  syntax-and-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and syntax-check browser module
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text()
+          scripts = re.findall(r'<script type="module">(.*?)</script>', html, re.S)
+          assert len(scripts) == 1, f"Expected one module script, got {len(scripts)}"
+          Path("/tmp/ratel-waves.mjs").write_text(scripts[0])
+          PY
+          node --check /tmp/ratel-waves.mjs
+      - name: Check required inbox and calling contracts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("index.html").read_text()
+          required = [
+            "message_receipts", "delivered_at", "read_at",
+            "subscribeToMessages", "refreshUnread", "pollInbox",
+            "display_name", "nickname", "ratel_id",
+            "subscribeToCalls", "showIncomingCall", "rtc_signals",
+            "pollCallSignals", "RTCPeerConnection"
+          ]
+          missing = [item for item in required if item not in s]
+          if missing:
+            raise SystemExit("Missing required contracts: " + ", ".join(missing))
+          print("All required UI/database integration contracts are present.")
+          PY
