@@ -14,7 +14,7 @@ input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;col
 .bubble{background:#143b5c;padding:10px 13px;border-radius:13px;max-width:82%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.mine{align-self:flex-end;background:#075b87}
 .msg-status{display:block;text-align:right;font-size:11px;color:#b8d7ec;margin-top:5px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1d3b59}.row .btn{flex-shrink:0}
 #notice{display:none;background:#075b87;border:1px solid #37d7ee;padding:12px;border-radius:10px;margin:10px 0;cursor:pointer}#notice.show{display:block}.badge{color:#6fe2c6;font-weight:800}
-.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;min-height:160px;background:#020812;border-radius:10px}
+.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;min-height:160px;background:#020812;border-radius:10px}.remote-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.remote-video-grid video{width:100%;min-height:150px;background:#020812;border-radius:10px}
 .status{color:#6fe2c6;min-height:20px;font-size:13px}.member-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.member-chip{background:#153654;border:1px solid #315574;border-radius:999px;padding:6px 10px;font-size:12px}.member-tools{background:#081a2e;border:1px solid #31516e;border-radius:12px;padding:12px;margin:10px 0}.person-choice{display:flex;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #1d3b59}.person-choice input{width:auto;margin:0}
 @media(max-width:680px){main{padding:9px}.grid{grid-template-columns:1fr}.chatbox{height:48vh}.video{grid-template-columns:1fr 1fr}}
 </style>
@@ -33,7 +33,7 @@ input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;col
 <section id="inbox" class="panel"><h3>Your inbox</h3><p class="muted">New messages appear here automatically. Unread messages stay marked until you open them.</p><div class="grid"><aside><div id="chatList" class="muted">Loading inbox…</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="participantList" class="member-chips"></div><button class="btn alt" id="addPeopleToggle" type="button">Add people to this chat</button><div id="addPeoplePanel" class="member-tools hidden"><label>Find people to add</label><input id="addPeopleSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="addPeopleFind">Search people</button><div id="addPeopleResults"></div><button class="btn" id="confirmAddPeople">Add selected people</button><p id="addPeopleStatus" class="status"></p></div><div id="messages" class="chatbox"></div><div style="display:flex;gap:7px;align-items:center"><input id="message" placeholder="Write a message…" style="margin:7px 0"><button class="btn" id="send">Send</button></div><p id="chatStatus" class="status"></p></section></div></section>
 <section id="people" class="panel hidden"><h3>Find people</h3><p class="muted">Search by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Name, @nickname or rw_..."><button class="btn" id="find">Search</button><div id="results"></div></section>
 <section id="messages" class="panel hidden"><h3>New message</h3><p class="muted">Find the person you want to message. Search using their full name, nickname or Ratel ID.</p><label for="messageSearch">Find a person</label><input id="messageSearch" placeholder="Enter full name, @nickname or Ratel ID" autocomplete="off"><button class="btn" id="messageFind">Search people</button><div id="messageResults" aria-live="polite"></div><p class="muted">Choose a person from the results to open your private conversation.</p><hr><h3>Start a group conversation</h3><p class="muted">Create a chat with you and two or more other people. You can add more people to an existing group later.</p><label>Group name</label><input id="groupName" maxlength="60" placeholder="e.g. Project team"><label>Find people to add</label><input id="groupSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="groupFind">Search people</button><div id="groupResults"></div><button class="btn" id="createGroup">Create group chat</button><p id="groupStatus" class="status"></p></section>
-<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline></video><video id="remoteVideo" autoplay playsinline></video></div><button class="btn danger" id="hangup">End call</button></section>
+<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><div class="member-tools"><h3>Conference call</h3><p class="muted">Choose one of your group conversations to invite its members into an audio or video conference.</p><select id="conferenceGroup" style="width:100%;background:#07182c;color:white;border:1px solid #31516e;border-radius:9px;padding:12px;margin:6px 0 10px"><option value="">Select a group conversation</option></select><button class="btn" id="audioConference">Start audio conference</button><button class="btn" id="videoConference">Start video conference</button><p id="conferenceStatus" class="status"></p></div><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline></video><div id="remoteVideos" class="remote-video-grid"></div></div><button class="btn danger" id="hangup">End call</button></section>
 <section id="callhistory" class="panel hidden"><div class="row"><h3>Call history</h3><button class="btn alt" id="refreshCallHistory">Refresh</button></div><p class="muted">Recent incoming, outgoing, missed and declined calls. Call or message someone again from here.</p><div id="callHistoryList">Loading call history…</div></section>
 <section id="profile" class="panel hidden"><h3>My profile</h3><p id="profileInfo"></p><label>Nickname</label><input id="nickname" maxlength="32" placeholder="Choose a unique nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="profileStatus" class="status"></p></section>
 </section>
@@ -46,7 +46,7 @@ const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
 const sb=createClient(supabaseUrl,supabaseKey);
 const $=id=>document.getElementById(id);
 let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;let groupSelected=new Map(),addSelected=new Map();
-let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];let peerConnections=new Map(),signalChannels=new Map(),remoteMedia=new Map();
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
 function tab(id){['inbox','people','calls','callhistory','messages','profile'].forEach(x=>show(x,x===id));if(id==='callhistory')loadCallHistory() }
@@ -65,7 +65,7 @@ async function enter(u){
  profile=p;show('auth',false);show('app',true);$('who').textContent=p.display_name||u.email;
  $('profileInfo').textContent='Display name: '+(p.display_name||'')+' · Ratel ID: '+p.ratel_id;
  $('nickname').value=p.nickname||'';
- await loadInbox();await refreshUnread();await loadCallHistory();subscribeToMessages();subscribeToCalls();startPolling();
+ await loadInbox();await loadConferenceGroups();await refreshUnread();await loadCallHistory();subscribeToMessages();subscribeToCalls();startPolling();
 }
 $('signup').onclick=async()=>{
  const b=$('signup');b.disabled=true;say('authmsg','Creating your account…');
@@ -278,6 +278,33 @@ async function showIncomingCall(call){
  accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video')}catch(e){say('callStatus','Could not answer: '+e.message)}};
  decline.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',call.id);box.remove()};
 }
+async function loadConferenceGroups(){
+ const select=$('conferenceGroup');if(!select||!user)return;
+ select.innerHTML='<option value="">Select a group conversation</option>';
+ const {data:members}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+ const ids=(members||[]).map(x=>x.conversation_id);if(!ids.length)return;
+ const {data:groups}=await sb.from('conversations').select('id,title,kind').in('id',ids).eq('kind','group').order('created_at',{ascending:false});
+ (groups||[]).forEach(g=>{const o=document.createElement('option');o.value=g.id;o.textContent=g.title||'Group conversation';select.append(o)});
+}
+async function startConference(video){
+ const conversationId=$('conferenceGroup').value;if(!conversationId){say('conferenceStatus','Select a group conversation first.');return}
+ const {data:members,error}=await sb.from('conversation_members').select('user_id').eq('conversation_id',conversationId);
+ if(error){say('conferenceStatus','Could not load group members: '+error.message);return}
+ const targets=(members||[]).map(m=>m.user_id).filter(id=>id!==user.id);
+ if(targets.length<2){say('conferenceStatus','A conference needs at least two other group members.');return}
+ say('conferenceStatus','Inviting '+targets.length+' group members…');
+ let created=0;
+ for(const targetId of targets){
+  const {data:call,error:callError}=await sb.from('call_sessions').insert({conversation_id:conversationId,caller_id:user.id,callee_id:targetId,call_type:video?'video':'voice',status:'ringing'}).select().single();
+  if(callError){console.warn('Conference invite failed',callError);continue}
+  try{await setupPeer(call.id,true,video);created++}catch(e){console.warn('Conference peer setup failed',e);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id)}
+ }
+ say('conferenceStatus',created+' conference invitation(s) sent. Keep this screen open while participants join.');
+ say('callStatus',(video?'Video':'Audio')+' conference started · '+created+' invite(s) sent.');
+ tab('calls');
+}
+$('audioConference').onclick=()=>startConference(false);
+$('videoConference').onclick=()=>startConference(true);
 async function loadCallHistory(){
  const target=$('callHistoryList');if(!target||!user)return;
  target.textContent='Loading call history…';
@@ -303,27 +330,33 @@ async function loadCallHistory(){
 }
 $('refreshCallHistory').onclick=loadCallHistory;
 async function setupPeer(callId,isCaller,video){
- remoteIceQueue=[];pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
- pc.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
- pc.ontrack=e=>{$('remoteVideo').srcObject=e.streams[0];say('callStatus','Media connected')};
- pc.onconnectionstatechange=()=>{if(!pc)return;if(pc.connectionState==='connected')say('callStatus','Call connected');if(pc.connectionState==='failed')say('callStatus','Connection failed. A TURN relay is required on some mobile networks; try another network for this test.');if(pc.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
- localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});
- $('localVideo').srcObject=localStream;localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
- if(signalChannel)sb.removeChannel(signalChannel);
- signalChannel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
+ const peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ peerConnections.set(callId,peer);if(!activeCallId)activeCallId=callId;
+ peer.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
+ peer.ontrack=e=>{
+  let media=remoteMedia.get(callId);
+  if(!media){media=document.createElement('video');media.autoplay=true;media.playsInline=true;media.dataset.callId=callId;$('remoteVideos').append(media);remoteMedia.set(callId,media)}
+  media.srcObject=e.streams[0];
+  say('callStatus','Media connected · '+peerConnections.size+' participant connection(s)');
+ };
+ peer.onconnectionstatechange=()=>{if(peer.connectionState==='connected')say('callStatus','Call connected · '+peerConnections.size+' participant connection(s)');if(peer.connectionState==='failed')say('callStatus','Connection failed. The free STUN-only setup may not connect on every mobile network.');if(peer.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
+ if(!localStream){localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});$('localVideo').srcObject=localStream}
+ localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
+ const channel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
+ signalChannels.set(callId,channel);
  if(isCaller){
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  const offer=await peer.createOffer();await peer.setLocalDescription(offer);
   const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer});
   if(error)throw new Error(error.message);
-  say('callStatus','Calling… waiting for the other person to answer.');
+  say('callStatus','Calling… waiting for participants to answer.');
  }else{
   const {data:signals,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');
   if(error)throw new Error(error.message);
   const offer=(signals||[]).find(s=>s.signal_type==='offer'&&s.sender_id!==user.id);
   if(!offer)throw new Error('Call invitation not found. Please ask the caller to call again.');
-  await pc.setRemoteDescription(offer.payload);await flushRemoteIce();
-  for(const s of signals||[])if(s.signal_type==='ice'&&s.sender_id!==user.id&&s.payload){try{await pc.addIceCandidate(s.payload)}catch(e){console.warn(e)}}
-  const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+  await peer.setRemoteDescription(offer.payload);
+  for(const s of signals||[])if(s.signal_type==='ice'&&s.sender_id!==user.id&&s.payload){try{await peer.addIceCandidate(s.payload)}catch(e){console.warn(e)}}
+  const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
   const {error:answerError}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
   if(answerError)throw new Error(answerError.message);
   say('callStatus','Answer sent. Connecting…');
@@ -331,11 +364,11 @@ async function setupPeer(callId,isCaller,video){
 }
 async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
 async function processSignal(s){
- if(!pc||s.sender_id===user.id)return;
+ const peer=peerConnections.get(s.call_id);if(!peer||s.sender_id===user.id)return;
  try{
-  if(s.signal_type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(s.payload);await flushRemoteIce();}
-  else if(s.signal_type==='ice'&&s.payload){if(pc.remoteDescription)await pc.addIceCandidate(s.payload);else remoteIceQueue.push(s.payload)}
-  else if(s.signal_type==='hangup')await finishCall(false);
+  if(s.signal_type==='answer'&&peer.signalingState==='have-local-offer')await peer.setRemoteDescription(s.payload);
+  else if(s.signal_type==='ice'&&s.payload){try{await peer.addIceCandidate(s.payload)}catch(e){console.warn('ICE candidate rejected',e)}}
+  else if(s.signal_type==='hangup')await finishCall(false,s.call_id);
  }catch(e){console.warn('Signal handling failed',e);say('callStatus','Call setup error: '+e.message)}
 }
 async function startCall(video){
@@ -351,12 +384,19 @@ async function startCall(video){
  try{await setupPeer(call.id,true,video)}catch(e){say('callStatus','Call could not start: '+e.message);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id);await finishCall(false)}
 }
 $('voice').onclick=()=>startCall(false);$('videoCall').onclick=()=>startCall(true);
-async function finishCall(sendSignal=true){
- const id=activeCallId;if(sendSignal&&id)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
- if(pc){pc.close();pc=null}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
- $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;
- if(id)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
- activeCallId=null;say('callStatus','Call ended.');loadCallHistory();
+async function finishCall(sendSignal=true,onlyCallId=null){
+ const ids=onlyCallId?[onlyCallId]:[...peerConnections.keys()];
+ for(const id of ids){
+  if(sendSignal)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
+  const peer=peerConnections.get(id);if(peer){peer.close();peerConnections.delete(id)}
+  const channel=signalChannels.get(id);if(channel){sb.removeChannel(channel);signalChannels.delete(id)}
+  const media=remoteMedia.get(id);if(media){media.srcObject=null;media.remove();remoteMedia.delete(id)}
+  await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
+ }
+ if(!peerConnections.size){if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}$('localVideo').srcObject=null;activeCallId=null}
+ else activeCallId=peerConnections.keys().next().value;
+ say('callStatus',peerConnections.size?'Conference continues with '+peerConnections.size+' participant(s).':'Call ended.');
+ loadCallHistory();
 }
 $('hangup').onclick=()=>finishCall(true);
 boot().catch(e=>say('authmsg','Application error: '+e.message));
