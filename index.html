@@ -33,7 +33,7 @@ input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;col
 <section id="inbox" class="panel"><h3>Your inbox</h3><p class="muted">New messages appear here automatically. Unread messages stay marked until you open them.</p><div class="grid"><aside><div id="chatList" class="muted">Loading inbox…</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="participantList" class="member-chips"></div><button class="btn alt" id="addPeopleToggle" type="button">Add people to this chat</button><div id="addPeoplePanel" class="member-tools hidden"><label>Find people to add</label><input id="addPeopleSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="addPeopleFind">Search people</button><div id="addPeopleResults"></div><button class="btn" id="confirmAddPeople">Add selected people</button><p id="addPeopleStatus" class="status"></p></div><div id="chatMessages" class="chatbox" role="log" aria-live="polite" aria-relevant="additions"></div><div style="display:flex;gap:7px;align-items:center"><input id="message" placeholder="Write a message…" style="margin:7px 0"><button class="btn" id="send">Send</button></div><p id="chatStatus" class="status"></p></section></div></section>
 <section id="people" class="panel hidden"><h3>Find people</h3><p class="muted">Search by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Name, @nickname or rw_..."><button class="btn" id="find">Search</button><div id="results"></div></section>
 <section id="newmessage" class="panel hidden"><h3>New message</h3><p class="muted">Find the person you want to message. Search using their full name, nickname or Ratel ID.</p><label for="messageSearch">Find a person</label><input id="messageSearch" placeholder="Enter full name, @nickname or Ratel ID" autocomplete="off"><button class="btn" id="messageFind">Search people</button><div id="messageResults" aria-live="polite"></div><p class="muted">Choose a person from the results to open your private conversation.</p><hr><h3>Start a group conversation</h3><p class="muted">Create a chat with you and two or more other people. You can add more people to an existing group later.</p><label>Group name</label><input id="groupName" maxlength="60" placeholder="e.g. Project team"><label>Find people to add</label><input id="groupSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="groupFind">Search people</button><div id="groupResults"></div><button class="btn" id="createGroup">Create group chat</button><p id="groupStatus" class="status"></p></section>
-<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><div class="member-tools"><h3>Audio / video conference</h3><p class="muted">Choose a group to invite everyone. While a conference is active, use these controls to add that group’s members to the call.</p><select id="conferenceGroup" style="width:100%;background:#07182c;color:white;border:1px solid #31516e;border-radius:9px;padding:12px;margin:6px 0 10px"><option value="">Select a group conversation</option></select><button class="btn" id="audioConference">Start / add audio participants</button><button class="btn" id="videoConference">Start / add video participants</button><p id="conferenceStatus" class="status"></p></div><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline></video><div id="remoteVideos" class="remote-video-grid"></div></div><div class="member-chips"><button class="btn alt" id="toggleMic" type="button">Mute microphone</button><button class="btn alt" id="toggleCamera" type="button">Turn camera off</button></div><button class="btn danger" id="hangup">End call</button></section>
+<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><div class="member-tools"><h3>Audio / video conference</h3><p class="muted">Search for people directly. Select two or more participants; you do not need to create a group chat first.</p><label for="conferenceSearch">Find participants</label><input id="conferenceSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="conferenceFind" type="button">Search people</button><div id="conferenceResults"></div><div id="conferenceSelected" class="member-chips" aria-live="polite"></div><button class="btn" id="audioConference">Start audio conference</button><button class="btn" id="videoConference">Start video conference</button><p id="conferenceStatus" class="status"></p></div><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline></video><div id="remoteVideos" class="remote-video-grid"></div></div><div class="member-chips"><button class="btn alt" id="toggleMic" type="button">Mute microphone</button><button class="btn alt" id="toggleCamera" type="button">Turn camera off</button></div><button class="btn danger" id="hangup">End call</button></section>
 <section id="callhistory" class="panel hidden"><div class="row"><h3>Call history</h3><button class="btn alt" id="refreshCallHistory">Refresh</button></div><p class="muted">Recent incoming, outgoing, missed and declined calls. Call or message someone again from here.</p><div id="callHistoryList">Loading call history…</div></section>
 <section id="profile" class="panel hidden"><h3>My profile</h3><p id="profileInfo"></p><label>Nickname</label><input id="nickname" maxlength="32" placeholder="Choose a unique nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="profileStatus" class="status"></p></section>
 </section>
@@ -65,7 +65,7 @@ async function enter(u){
  profile=p;show('auth',false);show('app',true);$('who').textContent=p.display_name||u.email;
  $('profileInfo').textContent='Display name: '+(p.display_name||'')+' · Ratel ID: '+p.ratel_id;
  $('nickname').value=p.nickname||'';
- await loadInbox();await loadConferenceGroups();await refreshUnread();await loadCallHistory();subscribeToMessages();subscribeToCalls();startPolling();
+ await loadInbox();await refreshUnread();await loadCallHistory();subscribeToMessages();subscribeToCalls();startPolling();
 }
 $('signup').onclick=async()=>{
  const b=$('signup');b.disabled=true;say('authmsg','Creating your account…');
@@ -285,30 +285,67 @@ async function showIncomingCall(call){
  accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video',!!call.conversation_id)}catch(e){say('callStatus','Could not answer: '+e.message)}};
  decline.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',call.id);box.remove()};
 }
-async function loadConferenceGroups(){
- const select=$('conferenceGroup');if(!select||!user)return;
- select.innerHTML='<option value="">Select a group conversation</option>';
- const {data:members}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
- const ids=(members||[]).map(x=>x.conversation_id);if(!ids.length)return;
- const {data:groups}=await sb.from('conversations').select('id,title,kind').in('id',ids).eq('kind','group').order('created_at',{ascending:false});
- (groups||[]).forEach(g=>{const o=document.createElement('option');o.value=g.id;o.textContent=g.title||'Group conversation';select.append(o)});
-}
-async function startConference(video){
- const conversationId=$('conferenceGroup').value;if(!conversationId){say('conferenceStatus','Select a group conversation first.');return}
- const {data:members,error}=await sb.rpc('get_conversation_participants',{p_conversation_id:conversationId});
- if(error){say('conferenceStatus','Could not load group members: '+error.message);return}
- const targets=(members||[]).map(m=>m.user_id).filter(id=>id!==user.id);
- if(targets.length<2){say('conferenceStatus','A conference needs at least two other group members.');return}
- say('conferenceStatus','Inviting '+targets.length+' group members…');
- let created=0;
- for(const targetId of targets){
-  const {data:call,error:callError}=await sb.from('call_sessions').insert({conversation_id:conversationId,caller_id:user.id,callee_id:targetId,call_type:video?'video':'voice',status:'ringing'}).select().single();
-  if(callError){console.warn('Conference invite failed',callError);continue}
-  try{await setupPeer(call.id,true,video,true);created++}catch(e){console.warn('Conference peer setup failed',e);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id)}
+const conferenceSelected=new Map();
+let activeConferenceConversationId=null;
+function renderConferenceSelected(){
+ const target=$('conferenceSelected');target.innerHTML='';
+ for(const [id,p] of conferenceSelected){
+  const chip=document.createElement('span');chip.className='member-chip';
+  chip.textContent=(p.display_name||'Ratel user')+(p.nickname?' · @'+p.nickname:'')+' ×';
+  chip.title='Remove '+(p.display_name||'participant');chip.style.cursor='pointer';
+  chip.onclick=()=>{conferenceSelected.delete(id);renderConferenceSelected()};
+  target.append(chip);
  }
- say('conferenceStatus',created+' conference invitation(s) sent. Keep this screen open while participants join.');
- say('callStatus',(video?'Video':'Audio')+' conference started · '+created+' invite(s) sent.');
- tab('calls');
+}
+$('conferenceFind').onclick=async()=>{
+ const term=$('conferenceSearch').value.trim(),target=$('conferenceResults');target.innerHTML='';
+ if(!term){say('conferenceStatus','Enter a name, nickname or Ratel ID to search.');return}
+ target.textContent='Searching…';
+ const {data,error}=await searchPeople(term);
+ if(error){target.textContent='Search failed: '+error.message;return}
+ const matches=(data||[]).filter(p=>p.id!==user.id);
+ target.innerHTML='';
+ if(!matches.length){target.textContent='No matching people found.';return}
+ matches.forEach(p=>{
+  const row=document.createElement('label');row.className='person-choice';
+  const check=document.createElement('input');check.type='checkbox';check.checked=conferenceSelected.has(p.id);
+  check.onchange=()=>{if(check.checked)conferenceSelected.set(p.id,p);else conferenceSelected.delete(p.id);renderConferenceSelected()};
+  const text=document.createElement('span');text.textContent=(p.display_name||'Ratel user')+(p.nickname?' · @'+p.nickname:'')+' · '+p.ratel_id;
+  row.append(check,text);target.append(row);
+ });
+};
+$('conferenceSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('conferenceFind').click()}});
+async function startConference(video){
+ const targets=[...conferenceSelected.keys()];
+ if(targets.length<2){say('conferenceStatus','Select at least two other people to start a conference.');return}
+ const audioBtn=$('audioConference'),videoBtn=$('videoConference');audioBtn.disabled=true;videoBtn.disabled=true;
+ try{
+  say('conferenceStatus','Preparing your private conference…');
+  let conversationId=activeConferenceConversationId;
+  if(!conversationId||!peerConnections.size){
+   const title='Conference · '+new Date().toLocaleString();
+   const {data,error}=await sb.rpc('create_group_conversation',{p_title:title,p_member_ids:targets});
+   if(error)throw new Error('Could not prepare conference room: '+error.message);
+   conversationId=data;activeConferenceConversationId=data;
+   await loadInbox();
+  }else{
+   const {error}=await sb.rpc('add_conversation_participants',{p_conversation_id:conversationId,p_member_ids:targets});
+   if(error)throw new Error('Could not add participants to the active conference: '+error.message);
+  }
+  say('conferenceStatus','Inviting '+targets.length+' selected participant(s)…');
+  let created=0;
+  for(const targetId of targets){
+   const {data:call,error:callError}=await sb.from('call_sessions').insert({conversation_id:conversationId,caller_id:user.id,callee_id:targetId,call_type:video?'video':'voice',status:'ringing'}).select().single();
+   if(callError){console.warn('Conference invite failed',callError);continue}
+   try{await setupPeer(call.id,true,video,true);created++}
+   catch(e){console.warn('Conference peer setup failed',e);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id)}
+  }
+  if(!created)throw new Error('No invitations could be started. Check microphone/camera permission and try again.');
+  say('conferenceStatus',created+' invitation(s) sent. Keep RATEL WAVES open while participants join.');
+  say('callStatus',(video?'Video':'Audio')+' conference started · '+created+' participant invitation(s).');
+  conferenceSelected.clear();renderConferenceSelected();$('conferenceResults').innerHTML='';$('conferenceSearch').value='';
+ }catch(e){say('conferenceStatus',e.message)}
+ finally{audioBtn.disabled=false;videoBtn.disabled=false}
 }
 $('audioConference').onclick=()=>startConference(false);
 $('videoConference').onclick=()=>startConference(true);
