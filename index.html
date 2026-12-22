@@ -127,7 +127,7 @@ $('createGroup').onclick=async()=>{
  const ids=[...groupSelected.keys()];if(ids.length<2){say('groupStatus','Select at least two other people to create a group.');return}
  const btn=$('createGroup');btn.disabled=true;say('groupStatus','Creating your group…');
  try{const {data,error}=await sb.rpc('create_group_conversation',{p_title:$('groupName').value.trim()||'RATEL WAVES group',p_member_ids:ids});if(error)throw error;
- groupSelected.clear();$('groupResults').innerHTML='';$('groupName').value='';$('groupSearch').value='';say('groupStatus','Group created. Opening conversation…');await loadInbox();tab('inbox');await openConversation(data,$('groupName').value.trim()||'Group conversation');$('inbox').scrollIntoView({behavior:'smooth',block:'start'});
+ const groupTitle=$('groupName').value.trim()||'RATEL WAVES group';groupSelected.clear();$('groupResults').innerHTML='';$('groupName').value='';$('groupSearch').value='';say('groupStatus','Group created. Opening conversation…');await loadInbox();tab('inbox');await openConversation(data,groupTitle);$('inbox').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(e){say('groupStatus','Could not create group: '+e.message)}finally{btn.disabled=false}
 };
 $('addPeopleToggle').onclick=()=>show('addPeoplePanel',$('addPeoplePanel').classList.contains('hidden'));
