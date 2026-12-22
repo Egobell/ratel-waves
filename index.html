@@ -309,24 +309,14 @@ async function addPersonToActiveCall(person,button){
  button.disabled=true;
  try{
   const currentIds=[...peerConnections.keys()];
-  const {data:activeSessions,error:sessionError}=await sb.from('call_sessions').select('id,caller_id,callee_id,conversation_id,call_type,status').in('id',currentIds);
+  const {data:activeSessions,error:sessionError}=await sb.from('call_sessions').select('id,caller_id,callee_id,call_type,status').in('id',currentIds);
   if(sessionError)throw sessionError;
-  if((activeSessions||[]).some(c=>c.caller_id===person.id||c.callee_id===person.id)){say('addCallStatus','That person is already in this call.');return}
-  let conversationId=(activeSessions||[]).find(c=>c.conversation_id)?.conversation_id||null;
-  if(!conversationId){
-   const memberIds=[...new Set([...(activeSessions||[]).flatMap(c=>[c.caller_id,c.callee_id]),person.id].filter(id=>id!==user.id))];
-   const {data,error}=await sb.rpc('create_group_conversation',{p_title:'RATEL WAVES call',p_member_ids:memberIds});
-   if(error)throw new Error('Could not prepare the call room: '+error.message);
-   conversationId=data;
-   const {error:updateError}=await sb.from('call_sessions').update({conversation_id:conversationId}).in('id',currentIds);
-   if(updateError)throw updateError;
-  }else{
-   const {error}=await sb.rpc('add_conversation_participants',{p_conversation_id:conversationId,p_member_ids:[person.id]});
-   if(error)throw new Error('Could not add participant to call room: '+error.message);
-  }
+  if((activeSessions||[]).some(c=>c.caller_id===person.id||c.callee_id===person.id)){say('addCallStatus','That person is already connected to this call.');return}
+  // Live call legs, not group-chat membership, define conference participation.
+  // A departed person can be invited again with a fresh call_sessions row.
   for(const meta of peerMeta.values())meta.isConference=true;
   const callType=(activeSessions||[])[0]?.call_type||'voice';
-  const {data:call,error}=await sb.from('call_sessions').insert({conversation_id:conversationId,caller_id:user.id,callee_id:person.id,call_type:callType,status:'ringing'}).select().single();
+  const {data:call,error}=await sb.from('call_sessions').insert({caller_id:user.id,callee_id:person.id,call_type:callType,status:'ringing'}).select().single();
   if(error)throw error;
   await setupPeer(call.id,true,callType==='video',true);
   say('addCallStatus','Calling '+(person.display_name||person.nickname||person.ratel_id)+' to join this call.');
@@ -394,6 +384,7 @@ async function setupPeer(callId,isCaller,video,isConference=false){
   const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
   const {error:answerError}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
   if(answerError)throw new Error(answerError.message);
+  await sb.from('call_sessions').update({status:'active'}).eq('id',callId).eq('status','ringing');
   say('callStatus','Answer sent. Connecting…');
  }
 }
@@ -422,7 +413,7 @@ async function processSignal(s){
   try{
    if(s.signal_type==='answer'&&peer.signalingState==='have-local-offer'){
     if(s.id)seenSignalIds.add(s.id);await peer.setRemoteDescription(s.payload);
-    if(meta.isCaller&&meta.isConference){meta.ready=true;await drainConferenceSignals(s.call_id);await scheduleConferenceNegotiation(s.call_id,peer)}
+    if(meta.isCaller&&meta.isConference){meta.ready=true;await sb.from('call_sessions').update({status:'active'}).eq('id',s.call_id).eq('status','ringing');await drainConferenceSignals(s.call_id);await scheduleConferenceNegotiation(s.call_id,peer)}
    }else if(s.signal_type==='renegotiate_offer'||s.signal_type==='renegotiate_answer'){
     const expected=s.signal_type==='renegotiate_offer'?!meta.isCaller:!!meta.isCaller;if(!expected)return;
     const ready=s.signal_type==='renegotiate_offer'?peer.signalingState==='stable':peer.signalingState==='have-local-offer';
