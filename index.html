@@ -288,7 +288,7 @@ async function loadConferenceGroups(){
 }
 async function startConference(video){
  const conversationId=$('conferenceGroup').value;if(!conversationId){say('conferenceStatus','Select a group conversation first.');return}
- const {data:members,error}=await sb.from('conversation_members').select('user_id').eq('conversation_id',conversationId);
+ const {data:members,error}=await sb.rpc('get_conversation_participants',{p_conversation_id:conversationId});
  if(error){say('conferenceStatus','Could not load group members: '+error.message);return}
  const targets=(members||[]).map(m=>m.user_id).filter(id=>id!==user.id);
  if(targets.length<2){say('conferenceStatus','A conference needs at least two other group members.');return}
