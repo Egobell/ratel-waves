@@ -324,10 +324,10 @@ async function loadCallHistory(){
  for(const call of calls){
   const otherId=call.caller_id===user.id?call.callee_id:call.caller_id;const person=byId.get(otherId);
   const name=person?.nickname?'@'+person.nickname:(person?.display_name||person?.ratel_id||'RATEL WAVES user');const direction=call.caller_id===user.id?'Outgoing':'Incoming';
-  const when=new Date(call.created_at).toLocaleString();const status=call.status==='missed'?'Missed':call.status==='rejected'?'Declined':call.status==='failed'?'Failed':call.status==='ended'?'Ended':call.status==='active'?'Connected':call.status;
+  const when=new Date(call.created_at).toLocaleString();const status=call.status==='missed'?'Missed':call.status==='rejected'?'Declined':call.status==='failed'?'Failed':call.status==='ended'?'Ended':call.status==='active'?'Connected':call.status;const elapsed=call.started_at&&call.ended_at?Math.max(0,Math.floor((new Date(call.ended_at)-new Date(call.started_at))/1000)):0;const duration=elapsed?(Math.floor(elapsed/60)+'m '+(elapsed%60)+'s'):'';
   const row=document.createElement('div');row.className='row';row.style.alignItems='flex-start';
   const detail=document.createElement('div');const title=document.createElement('b');title.textContent=(call.call_type==='video'?'Video':'Voice')+' · '+name;
-  const sub=document.createElement('small');sub.textContent=direction+' · '+status+' · '+when+(person?.nickname?' · @'+person.nickname:'');
+  const sub=document.createElement('small');sub.textContent=direction+' · '+status+(duration?' · '+duration:'')+' · '+when+(person?.nickname?' · @'+person.nickname:'');
   detail.append(title,document.createElement('br'),sub);
   const actions=document.createElement('div');actions.style='display:flex;gap:5px;flex-wrap:wrap';
   if(person){const callBtn=document.createElement('button');callBtn.className='btn';callBtn.textContent='Call back';callBtn.onclick=()=>{tab('calls');$('callSearch').value=person.nickname||person.display_name||person.ratel_id;say('callStatus','Ready to call '+name+'. Choose voice or video.');$('calls').scrollIntoView({behavior:'smooth',block:'start'})};actions.append(callBtn);
