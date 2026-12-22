@@ -46,7 +46,7 @@ const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
 const sb=createClient(supabaseUrl,supabaseKey);
 const $=id=>document.getElementById(id);
 let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;let groupSelected=new Map(),addSelected=new Map();
-let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];let peerConnections=new Map(),signalChannels=new Map(),remoteMedia=new Map();
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];let peerConnections=new Map(),signalChannels=new Map(),remoteMedia=new Map(),peerMeta=new Map(),remoteStreams=new Map(),forwardedTrackIds=new Map();
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
 function tab(id){['inbox','people','calls','callhistory','messages','profile'].forEach(x=>show(x,x===id));if(id==='callhistory')loadCallHistory() }
@@ -282,7 +282,7 @@ async function showIncomingCall(call){
  const accept=document.createElement('button');accept.className='btn';accept.textContent='Accept';
  const decline=document.createElement('button');decline.className='btn danger';decline.textContent='Decline';
  box.append(label,document.createElement('br'),accept,decline);$('incoming').append(box);
- accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video')}catch(e){say('callStatus','Could not answer: '+e.message)}};
+ accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video',!!call.conversation_id)}catch(e){say('callStatus','Could not answer: '+e.message)}};
  decline.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',call.id);box.remove()};
 }
 async function loadConferenceGroups(){
@@ -304,7 +304,7 @@ async function startConference(video){
  for(const targetId of targets){
   const {data:call,error:callError}=await sb.from('call_sessions').insert({conversation_id:conversationId,caller_id:user.id,callee_id:targetId,call_type:video?'video':'voice',status:'ringing'}).select().single();
   if(callError){console.warn('Conference invite failed',callError);continue}
-  try{await setupPeer(call.id,true,video);created++}catch(e){console.warn('Conference peer setup failed',e);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id)}
+  try{await setupPeer(call.id,true,video,true);created++}catch(e){console.warn('Conference peer setup failed',e);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id)}
  }
  say('conferenceStatus',created+' conference invitation(s) sent. Keep this screen open while participants join.');
  say('callStatus',(video?'Video':'Audio')+' conference started · '+created+' invite(s) sent.');
@@ -336,19 +336,25 @@ async function loadCallHistory(){
  }
 }
 $('refreshCallHistory').onclick=loadCallHistory;
-async function setupPeer(callId,isCaller,video){
+async function setupPeer(callId,isCaller,video,isConference=false){
  const peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
- peerConnections.set(callId,peer);if(!activeCallId)activeCallId=callId;
+ peerConnections.set(callId,peer);peerMeta.set(callId,{isCaller,isConference});forwardedTrackIds.set(callId,new Set());if(!activeCallId)activeCallId=callId;
  peer.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
+ const forwardTrack=(targetId,track,stream)=>{const target=peerConnections.get(targetId);const meta=peerMeta.get(targetId);if(!target||!meta?.isCaller||!meta.isConference)return;const sent=forwardedTrackIds.get(targetId)||new Set();if(sent.has(track.id))return;try{target.addTrack(track,stream);sent.add(track.id);forwardedTrackIds.set(targetId,sent)}catch(err){console.warn('Conference media forwarding failed',err)}};
  peer.ontrack=e=>{
+  const stream=e.streams?.[0]||new MediaStream([e.track]);remoteStreams.set(callId,stream);
   let media=remoteMedia.get(callId);
   if(!media){media=document.createElement('video');media.autoplay=true;media.playsInline=true;media.dataset.callId=callId;$('remoteVideos').append(media);remoteMedia.set(callId,media)}
-  media.srcObject=e.streams[0];
+  media.srcObject=stream;
+  const meta=peerMeta.get(callId);
+  if(meta?.isCaller&&meta.isConference){for(const [otherId] of peerConnections)if(otherId!==callId)for(const track of stream.getTracks())forwardTrack(otherId,track,stream)}
   say('callStatus','Media connected · '+peerConnections.size+' participant connection(s)');
  };
+ peer.onnegotiationneeded=async()=>{const meta=peerMeta.get(callId);if(!meta?.isCaller||!meta.isConference||peer.signalingState!=='stable')return;try{const offer=await peer.createOffer();await peer.setLocalDescription(offer);const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'renegotiate_offer',payload:offer});if(error)throw error}catch(err){console.warn('Conference renegotiation failed',err);say('callStatus','Could not update conference media: '+err.message)}};
  peer.onconnectionstatechange=()=>{if(peer.connectionState==='connected')say('callStatus','Call connected · '+peerConnections.size+' participant connection(s)');if(peer.connectionState==='failed')say('callStatus','Connection failed. The free STUN-only setup may not connect on every mobile network.');if(peer.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
  if(!localStream){localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});$('localVideo').srcObject=localStream}
  localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
+ if(isCaller&&isConference){for(const [otherId,stream] of remoteStreams)if(otherId!==callId)for(const track of stream.getTracks())forwardTrack(callId,track,stream)}
  const channel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
  signalChannels.set(callId,channel);
  if(isCaller){
@@ -372,8 +378,11 @@ async function setupPeer(callId,isCaller,video){
 async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
 async function processSignal(s){
  const peer=peerConnections.get(s.call_id);if(!peer||s.sender_id===user.id)return;
+ const meta=peerMeta.get(s.call_id)||{};
  try{
   if(s.signal_type==='answer'&&peer.signalingState==='have-local-offer')await peer.setRemoteDescription(s.payload);
+  else if(s.signal_type==='renegotiate_offer'&&!meta.isCaller&&peer.signalingState==='stable'){await peer.setRemoteDescription(s.payload);const answer=await peer.createAnswer();await peer.setLocalDescription(answer);const {error}=await sb.from('rtc_signals').insert({call_id:s.call_id,sender_id:user.id,signal_type:'renegotiate_answer',payload:answer});if(error)throw error}
+  else if(s.signal_type==='renegotiate_answer'&&meta.isCaller&&peer.signalingState==='have-local-offer')await peer.setRemoteDescription(s.payload);
   else if(s.signal_type==='ice'&&s.payload){try{await peer.addIceCandidate(s.payload)}catch(e){console.warn('ICE candidate rejected',e)}}
   else if(s.signal_type==='hangup')await finishCall(false,s.call_id);
  }catch(e){console.warn('Signal handling failed',e);say('callStatus','Call setup error: '+e.message)}
@@ -395,7 +404,7 @@ async function finishCall(sendSignal=true,onlyCallId=null){
  const ids=onlyCallId?[onlyCallId]:[...peerConnections.keys()];
  for(const id of ids){
   if(sendSignal)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
-  const peer=peerConnections.get(id);if(peer){peer.close();peerConnections.delete(id)}
+  const peer=peerConnections.get(id);if(peer){peer.close();peerConnections.delete(id)}peerMeta.delete(id);remoteStreams.delete(id);forwardedTrackIds.delete(id);
   const channel=signalChannels.get(id);if(channel){sb.removeChannel(channel);signalChannels.delete(id)}
   const media=remoteMedia.get(id);if(media){media.srcObject=null;media.remove();remoteMedia.delete(id)}
   await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
