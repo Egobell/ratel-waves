@@ -46,7 +46,7 @@ const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
 const sb=createClient(supabaseUrl,supabaseKey);
 const $=id=>document.getElementById(id);
 let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;let groupSelected=new Map(),addSelected=new Map();
-let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];let peerConnections=new Map(),signalChannels=new Map(),remoteMedia=new Map(),peerMeta=new Map(),remoteStreams=new Map(),forwardedTrackIds=new Map();
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];let peerConnections=new Map(),signalChannels=new Map(),remoteMedia=new Map(),peerMeta=new Map(),remoteStreams=new Map(),forwardedTrackIds=new Map(),seenSignalIds=new Set();
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
 function tab(id){['inbox','people','calls','callhistory','messages','profile'].forEach(x=>show(x,x===id));if(id==='callhistory')loadCallHistory() }
@@ -267,7 +267,7 @@ async function pollInbox(){
   for(const c of calls||[])if(!seenCallIds.has(c.id)){seenCallIds.add(c.id);await showIncomingCall(c)}
  }catch(e){console.warn('Inbox polling failed',e)}
 }
-function startPolling(){if(pollHandle)clearInterval(pollHandle);pollInbox();pollHandle=setInterval(pollInbox,3500)}
+function startPolling(){if(pollHandle)clearInterval(pollHandle);pollInbox();pollCallSignals();pollHandle=setInterval(()=>{pollInbox();pollCallSignals()},3500)}
 async function subscribeToCalls(){
  if(callChannel)sb.removeChannel(callChannel);
  callChannel=sb.channel('calls-for-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+user.id},async payload=>{if(payload.new.status==='ringing'&&!seenCallIds.has(payload.new.id)){seenCallIds.add(payload.new.id);await showIncomingCall(payload.new)}}).subscribe();
@@ -376,9 +376,10 @@ async function setupPeer(callId,isCaller,video,isConference=false){
  }
 }
 async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
+async function pollCallSignals(){if(!user)return;for(const callId of peerConnections.keys()){try{const {data,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at',{ascending:true}).limit(100);if(error)continue;for(const signal of data||[])if(signal.sender_id!==user.id&&!seenSignalIds.has(signal.id))await processSignal(signal)}catch(e){console.warn('Call signal polling failed',e)}}}
 async function sendConferenceUpdate(callId,peer){const meta=peerMeta.get(callId);if(!meta?.isCaller||!meta.isConference||!meta.ready||peer.signalingState!=='stable')return;try{const offer=await peer.createOffer();await peer.setLocalDescription(offer);const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'renegotiate_offer',payload:offer});if(error)throw error}catch(err){console.warn('Conference renegotiation failed',err);say('callStatus','Could not update conference media: '+err.message)}}
 async function processSignal(s){
- const peer=peerConnections.get(s.call_id);if(!peer||s.sender_id===user.id)return;
+ if(s.id&&seenSignalIds.has(s.id))return;if(s.id)seenSignalIds.add(s.id);const peer=peerConnections.get(s.call_id);if(!peer||s.sender_id===user.id)return;
  const meta=peerMeta.get(s.call_id)||{};
  try{
   if(s.signal_type==='answer'&&peer.signalingState==='have-local-offer'){await peer.setRemoteDescription(s.payload);if(meta.isCaller&&meta.isConference){meta.ready=true;await sendConferenceUpdate(s.call_id,peer)}}
