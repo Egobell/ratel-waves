@@ -354,12 +354,27 @@ async function setupPeer(callId,isCaller,video,isConference=false){
  peer.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
  const forwardTrack=(targetId,track,stream)=>{const target=peerConnections.get(targetId);const meta=peerMeta.get(targetId);if(!target||!meta?.isCaller||!meta.isConference||track.readyState!=='live')return;const sent=forwardedTrackIds.get(targetId)||new Set();if(sent.has(track.id)||target.getSenders().some(sender=>sender.track?.id===track.id))return;try{target.addTrack(track,stream);sent.add(track.id);forwardedTrackIds.set(targetId,sent);scheduleConferenceNegotiation(targetId,target)}catch(err){console.warn('Conference media forwarding failed',err)}};
  peer.ontrack=e=>{
-  let stream=remoteStreams.get(callId);if(!stream){stream=new MediaStream();remoteStreams.set(callId,stream)}if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);
-  let media=remoteMedia.get(callId);
-  if(!media){const tile=document.createElement('div');tile.className='video-tile';tile.title='Tap to enlarge this participant';tile.addEventListener('click',()=>{const wasExpanded=tile.classList.contains('expanded');document.querySelectorAll('.video-tile.expanded').forEach(el=>el.classList.remove('expanded'));if(!wasExpanded)tile.classList.add('expanded')});const label=document.createElement('div');label.className='video-label';label.textContent=peerMeta.get(callId)?.remoteName||'Participant';const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.dataset.callId=callId;tile.append(label,video);$('remoteVideos').append(tile);media={tile,label,video};remoteMedia.set(callId,media)}
-  media.video.srcObject=stream;
+  // Keep one aggregate per direct peer for relaying, but render each remote
+  // MediaStream separately. A single <video> cannot display several people's
+  // video tracks when they are all bundled into one MediaStream.
+  let aggregate=remoteStreams.get(callId);if(!aggregate){aggregate=new MediaStream();remoteStreams.set(callId,aggregate)}
+  if(!aggregate.getTracks().some(t=>t.id===e.track.id))aggregate.addTrack(e.track);
+  const displayStream=e.streams?.[0]||new MediaStream([e.track]);
+  const mediaKey=callId+'::'+displayStream.id;
+  let media=remoteMedia.get(mediaKey);
+  if(!media){
+   const tile=document.createElement('div');tile.className='video-tile';tile.title='Tap to enlarge this participant';
+   tile.addEventListener('click',()=>{const wasExpanded=tile.classList.contains('expanded');document.querySelectorAll('.video-tile.expanded').forEach(el=>el.classList.remove('expanded'));if(!wasExpanded)tile.classList.add('expanded')});
+   const label=document.createElement('div');label.className='video-label';
+   const meta=peerMeta.get(callId)||{};
+   const existing=[...remoteMedia.keys()].filter(key=>key.startsWith(callId+'::')).length;
+   label.textContent=meta.isCaller?(meta.remoteName||'Participant'):(existing===0?(meta.remoteName||'Host'):'Conference participant '+(existing+1));
+   const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.dataset.callId=callId;video.dataset.streamId=displayStream.id;
+   tile.append(label,video);$('remoteVideos').append(tile);media={tile,label,video};remoteMedia.set(mediaKey,media);
+  }
+  if(media.video.srcObject!==displayStream)media.video.srcObject=displayStream;
   const meta=peerMeta.get(callId);
-  if(meta?.isCaller&&meta.isConference){for(const [otherId] of peerConnections)if(otherId!==callId)for(const track of stream.getTracks())forwardTrack(otherId,track,stream)}
+  if(meta?.isCaller&&meta.isConference){for(const [otherId] of peerConnections)if(otherId!==callId)for(const track of aggregate.getTracks())forwardTrack(otherId,track,aggregate)}
   say('callStatus','Media connected · '+peerConnections.size+' participant connection(s)');
  };
  peer.onnegotiationneeded=()=>scheduleConferenceNegotiation(callId,peer);peer.onsignalingstatechange=()=>{if(peer.signalingState==='stable'){drainConferenceSignals(callId).catch(console.warn);if(peerMeta.get(callId)?.isCaller)scheduleConferenceNegotiation(callId,peer)}};
@@ -447,7 +462,7 @@ async function finishCall(sendSignal=true,onlyCallId=null,writeEnded=true){
   if(sendSignal)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
   const peer=peerConnections.get(id);if(peer){peer.close();peerConnections.delete(id)}peerMeta.delete(id);remoteStreams.delete(id);forwardedTrackIds.delete(id);
   const channel=signalChannels.get(id);if(channel){sb.removeChannel(channel);signalChannels.delete(id)}
-  const media=remoteMedia.get(id);if(media){media.video.srcObject=null;media.tile.remove();remoteMedia.delete(id)}
+  for(const [mediaKey,media] of [...remoteMedia.entries()])if(mediaKey.startsWith(id+'::')){media.video.srcObject=null;media.tile.remove();remoteMedia.delete(mediaKey)}
   if(writeEnded)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
  }
  if(!peerConnections.size){if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}$('localVideo').srcObject=null;$('localVideo').style.display='block';micMuted=false;cameraDisabled=false;updateMediaControls();activeCallId=null}
