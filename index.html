@@ -14,8 +14,8 @@ input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;col
 .bubble{background:#143b5c;padding:10px 13px;border-radius:13px;max-width:82%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.mine{align-self:flex-end;background:#075b87}
 .msg-status{display:block;text-align:right;font-size:11px;color:#b8d7ec;margin-top:5px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1d3b59}.row .btn{flex-shrink:0}
 #notice{display:none;background:#075b87;border:1px solid #37d7ee;padding:12px;border-radius:10px;margin:10px 0;cursor:pointer}#notice.show{display:block}.badge{color:#6fe2c6;font-weight:800}
-.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;min-height:160px;background:#020812;border-radius:10px;object-fit:cover}#localVideo{transform:scaleX(-1)}#remoteVideo{transform:none}
-.status{color:#6fe2c6;min-height:20px;font-size:13px}.call-controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.call-controls .btn{margin:2px}
+.video{display:grid;grid-template-columns:1fr 1fr;gap:8px}.video video{width:100%;min-height:160px;background:#020812;border-radius:10px}.remote-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.remote-video-grid video{width:100%;min-height:150px;background:#020812;border-radius:10px}
+.status{color:#6fe2c6;min-height:20px;font-size:13px}.member-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.member-chip{background:#153654;border:1px solid #315574;border-radius:999px;padding:6px 10px;font-size:12px}.member-tools{background:#081a2e;border:1px solid #31516e;border-radius:12px;padding:12px;margin:10px 0}.person-choice{display:flex;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #1d3b59}.person-choice input{width:auto;margin:0}
 @media(max-width:680px){main{padding:9px}.grid{grid-template-columns:1fr}.chatbox{height:48vh}.video{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -29,10 +29,12 @@ input,textarea{background:#07182c;border:1px solid #31516e;border-radius:9px;col
 <button class="btn" id="signup">Create account</button><button class="btn alt" id="login">Sign in</button><p id="authmsg" class="status" aria-live="polite"></p></section>
 <section id="app" class="hidden">
 <div id="notice" role="status" aria-live="polite"></div>
-<nav class="tabs"><button class="btn alt" data-tab="inbox">Inbox <span id="unreadBadge" class="badge"></span></button><button class="btn alt" data-tab="people">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn alt" id="enableNotifications">Enable notifications</button><button class="btn danger" id="logout">Sign out</button></nav>
-<section id="inbox" class="panel"><h3>Your inbox</h3><p class="muted">New messages appear here automatically. Unread messages stay marked until you open them.</p><div class="grid"><aside><div id="chatList" class="muted">Loading inbox…</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="messages" class="chatbox"></div><div style="display:flex;gap:7px;align-items:center"><input id="message" placeholder="Write a message…" style="margin:7px 0"><button class="btn" id="send">Send</button></div><p id="chatStatus" class="status"></p></section></div></section>
+<nav class="tabs"><button class="btn alt" data-tab="inbox">Inbox <span id="unreadBadge" class="badge"></span></button><button class="btn alt" data-tab="people">Find people</button><button class="btn alt" data-tab="calls">Calls</button><button class="btn alt" data-tab="callhistory">Call history</button><button class="btn alt" data-tab="messages">Messages</button><button class="btn alt" data-tab="profile">My profile</button><button class="btn alt" id="enableNotifications">Enable notifications</button><button class="btn danger" id="logout">Sign out</button></nav>
+<section id="inbox" class="panel"><h3>Your inbox</h3><p class="muted">New messages appear here automatically. Unread messages stay marked until you open them.</p><div class="grid"><aside><div id="chatList" class="muted">Loading inbox…</div></aside><section><h3 id="chatTitle">Choose a conversation</h3><div id="participantList" class="member-chips"></div><button class="btn alt" id="addPeopleToggle" type="button">Add people to this chat</button><div id="addPeoplePanel" class="member-tools hidden"><label>Find people to add</label><input id="addPeopleSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="addPeopleFind">Search people</button><div id="addPeopleResults"></div><button class="btn" id="confirmAddPeople">Add selected people</button><p id="addPeopleStatus" class="status"></p></div><div id="messages" class="chatbox"></div><div style="display:flex;gap:7px;align-items:center"><input id="message" placeholder="Write a message…" style="margin:7px 0"><button class="btn" id="send">Send</button></div><p id="chatStatus" class="status"></p></section></div></section>
 <section id="people" class="panel hidden"><h3>Find people</h3><p class="muted">Search by display name, nickname or Ratel ID.</p><input id="lookup" placeholder="Name, @nickname or rw_..."><button class="btn" id="find">Search</button><div id="results"></div></section>
-<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="panel" style="margin:12px 0"><div class="row"><b>Recent calls</b><button class="btn alt" id="refreshCalls" type="button">Refresh</button></div><div id="callHistory" class="muted">Loading call history…</div></div><div class="video"><video id="localVideo" autoplay muted playsinline aria-label="Your camera preview"></video><video id="remoteVideo" autoplay playsinline aria-label="Other caller video"></video></div><div class="call-controls"><button class="btn alt" id="muteAudio" type="button" disabled>Mute microphone</button><button class="btn alt" id="toggleCamera" type="button" disabled>Turn camera off</button><button class="btn alt" id="switchCamera" type="button" disabled>Switch camera</button><button class="btn danger" id="hangup">End call</button></div></section>
+<section id="messages" class="panel hidden"><h3>New message</h3><p class="muted">Find the person you want to message. Search using their full name, nickname or Ratel ID.</p><label for="messageSearch">Find a person</label><input id="messageSearch" placeholder="Enter full name, @nickname or Ratel ID" autocomplete="off"><button class="btn" id="messageFind">Search people</button><div id="messageResults" aria-live="polite"></div><p class="muted">Choose a person from the results to open your private conversation.</p><hr><h3>Start a group conversation</h3><p class="muted">Create a chat with you and two or more other people. You can add more people to an existing group later.</p><label>Group name</label><input id="groupName" maxlength="60" placeholder="e.g. Project team"><label>Find people to add</label><input id="groupSearch" placeholder="Name, @nickname or Ratel ID"><button class="btn alt" id="groupFind">Search people</button><div id="groupResults"></div><button class="btn" id="createGroup">Create group chat</button><p id="groupStatus" class="status"></p></section>
+<section id="calls" class="panel hidden"><h3>Voice and video calls</h3><p class="muted">Search by name, nickname or Ratel ID. Both people must be signed in and allow microphone/camera access.</p><input id="callSearch" placeholder="Name, @nickname or rw_..."><button class="btn" id="voice">Voice call</button><button class="btn" id="videoCall">Video call</button><div class="member-tools"><h3>Audio / video conference</h3><p class="muted">Choose a group to invite everyone. While a conference is active, use these controls to add that group’s members to the call.</p><select id="conferenceGroup" style="width:100%;background:#07182c;color:white;border:1px solid #31516e;border-radius:9px;padding:12px;margin:6px 0 10px"><option value="">Select a group conversation</option></select><button class="btn" id="audioConference">Start / add audio participants</button><button class="btn" id="videoConference">Start / add video participants</button><p id="conferenceStatus" class="status"></p></div><p id="callStatus" class="status" aria-live="polite"></p><div id="incoming"></div><div class="video"><video id="localVideo" autoplay muted playsinline></video><div id="remoteVideos" class="remote-video-grid"></div></div><button class="btn danger" id="hangup">End call</button></section>
+<section id="callhistory" class="panel hidden"><div class="row"><h3>Call history</h3><button class="btn alt" id="refreshCallHistory">Refresh</button></div><p class="muted">Recent incoming, outgoing, missed and declined calls. Call or message someone again from here.</p><div id="callHistoryList">Loading call history…</div></section>
 <section id="profile" class="panel hidden"><h3>My profile</h3><p id="profileInfo"></p><label>Nickname</label><input id="nickname" maxlength="32" placeholder="Choose a unique nickname"><button class="btn" id="saveNickname">Save nickname</button><p id="profileStatus" class="status"></p></section>
 </section>
 <p class="muted" style="font-size:12px">Test environment: chat, inbox and browser-to-browser calling are being tested. Carrier/PSTN calls, number provisioning and Paystack wallet funding are not enabled. Browser notifications require permission; background delivery after the browser is fully closed requires a separately configured push service.</p>
@@ -43,11 +45,11 @@ const supabaseUrl='https://wppbwcmeusmgbvdpqgbi.supabase.co';
 const supabaseKey='sb_publishable_Eyz47KP9QXVJ7g1YUqOzzQ_LlAl0Etg';
 const sb=createClient(supabaseUrl,supabaseKey);
 const $=id=>document.getElementById(id);
-let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;
-let pc=null,localStream=null,activeCallId=null,pollHandle=null,signalPollHandle=null,lastSignalId=0,processedSignalIds=new Set(),seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[],cameraFacingMode="user";
+let user=null,profile=null,currentConversation=null,inboxChannel=null,chatChannel=null,receiptChannel=null,callChannel=null,signalChannel=null;let groupSelected=new Map(),addSelected=new Map();
+let pc=null,localStream=null,activeCallId=null,pollHandle=null,seenMessageIds=new Set(),notifiedUnreadIds=new Set(),seenCallIds=new Set(),receiptMap=new Map(),remoteIceQueue=[];let peerConnections=new Map(),signalChannels=new Map(),remoteMedia=new Map();
 function say(id,msg){$(id).textContent=msg}
 function show(id,visible){$(id).classList.toggle('hidden',!visible)}
-function tab(id){['inbox','people','calls','profile'].forEach(x=>show(x,x===id));if(id==='calls'&&user)loadCallHistory()}
+function tab(id){['inbox','people','calls','callhistory','messages','profile'].forEach(x=>show(x,x===id));if(id==='callhistory')loadCallHistory() }
 function escapeText(value){return String(value??'')}
 function notify(title,body,onclick){if('Notification'in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body});if(onclick)n.onclick=()=>{window.focus();onclick();n.close()}}catch(e){console.warn('Notification unavailable',e)}}}
 function showNotice(text,action){const n=$('notice');n.textContent=text;n.classList.add('show');n.onclick=()=>{if(action)action();n.classList.remove('show')}}
@@ -63,7 +65,7 @@ async function enter(u){
  profile=p;show('auth',false);show('app',true);$('who').textContent=p.display_name||u.email;
  $('profileInfo').textContent='Display name: '+(p.display_name||'')+' · Ratel ID: '+p.ratel_id;
  $('nickname').value=p.nickname||'';
- await loadInbox();await refreshUnread();subscribeToMessages();subscribeToCalls();startPolling();
+ await loadInbox();await loadConferenceGroups();await refreshUnread();await loadCallHistory();subscribeToMessages();subscribeToCalls();startPolling();
 }
 $('signup').onclick=async()=>{
  const b=$('signup');b.disabled=true;say('authmsg','Creating your account…');
@@ -93,6 +95,53 @@ async function searchPeople(term){
  const safe=q.replace(/[,%()]/g,' ').trim();
  return await sb.from('profiles').select('id,display_name,nickname,ratel_id').or('display_name.ilike.%'+safe+'%,nickname.ilike.%'+safe+'%,ratel_id.ilike.%'+safe+'%').limit(25);
 }
+async function searchMessageRecipients(){
+ const term=$('messageSearch').value.trim();
+ const results=$('messageResults');results.innerHTML='';
+ if(!term){say('messageResults','Enter a name, nickname or Ratel ID to search.');return}
+ say('messageResults','Searching…');
+ const {data,error}=await searchPeople(term);
+ if(error){say('messageResults','Search failed: '+error.message);return}
+ const matches=(data||[]).filter(p=>p.id!==user.id);
+ if(!matches.length){say('messageResults','No matching person found. Try another name, nickname or Ratel ID.');return}
+ matches.forEach(person=>{
+  const row=document.createElement('div');row.className='row';
+  const detail=document.createElement('span');
+  const title=document.createElement('b');title.textContent=person.display_name||'Ratel user';
+  const sub=document.createElement('small');sub.textContent=(person.nickname?'@'+person.nickname+' · ':'')+person.ratel_id;
+  detail.append(title,document.createElement('br'),sub);
+  const btn=document.createElement('button');btn.className='btn';btn.textContent='Open message';btn.onclick=()=>openDirect(person);
+  row.append(detail,btn);results.append(row);
+ });
+}
+$('messageFind').onclick=searchMessageRecipients;
+async function renderPersonChoices(term,targetId,selection){
+ const target=$(targetId);target.innerHTML='';const {data,error}=await searchPeople(term);
+ if(error){target.textContent='Search failed: '+error.message;return}
+ const matches=(data||[]).filter(p=>p.id!==user.id);
+ if(!matches.length){target.textContent='No matching people found.';return}
+ matches.forEach(p=>{const label=document.createElement('label');label.className='person-choice';const check=document.createElement('input');check.type='checkbox';check.checked=selection.has(p.id);check.onchange=()=>{if(check.checked)selection.set(p.id,p);else selection.delete(p.id)};const text=document.createElement('span');text.textContent=(p.display_name||'Ratel user')+(p.nickname?' · @'+p.nickname:'')+' · '+p.ratel_id;label.append(check,text);target.append(label)})
+}
+$('groupFind').onclick=()=>renderPersonChoices($('groupSearch').value,'groupResults',groupSelected);
+$('groupSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('groupFind').click()}});
+$('createGroup').onclick=async()=>{
+ const ids=[...groupSelected.keys()];if(ids.length<2){say('groupStatus','Select at least two other people to create a group.');return}
+ const btn=$('createGroup');btn.disabled=true;say('groupStatus','Creating your group…');
+ try{const {data,error}=await sb.rpc('create_group_conversation',{p_title:$('groupName').value.trim()||'RATEL WAVES group',p_member_ids:ids});if(error)throw error;
+ const groupTitle=$('groupName').value.trim()||'RATEL WAVES group';groupSelected.clear();$('groupResults').innerHTML='';$('groupName').value='';$('groupSearch').value='';say('groupStatus','Group created. Opening conversation…');await loadInbox();tab('inbox');await openConversation(data,groupTitle);$('inbox').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){say('groupStatus','Could not create group: '+e.message)}finally{btn.disabled=false}
+};
+$('addPeopleToggle').onclick=()=>show('addPeoplePanel',$('addPeoplePanel').classList.contains('hidden'));
+$('addPeopleFind').onclick=()=>renderPersonChoices($('addPeopleSearch').value,'addPeopleResults',addSelected);
+$('addPeopleSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addPeopleFind').click()}});
+$('confirmAddPeople').onclick=async()=>{
+ if(!currentConversation){say('addPeopleStatus','Open a conversation first.');return}
+ const ids=[...addSelected.keys()];if(!ids.length){say('addPeopleStatus','Select at least one person.');return}
+ const {data,error}=await sb.rpc('add_conversation_participants',{p_conversation_id:currentConversation,p_member_ids:ids});
+ if(error){say('addPeopleStatus','Could not add people: '+error.message);return}
+ addSelected.clear();$('addPeopleResults').innerHTML='';$('addPeopleSearch').value='';say('addPeopleStatus',data+' person/people added.');await openConversation(currentConversation,$('chatTitle').textContent);await loadInbox();
+};
+$('messageSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchMessageRecipients()}});
 $('find').onclick=async()=>{
  say('results','Searching…');const {data,error}=await searchPeople($('lookup').value);
  if(error){say('results','Search failed: '+error.message);return}
@@ -122,22 +171,24 @@ async function loadInbox(){
  if(error){say('chatList','Could not load inbox: '+error.message);return}
  const ids=(members||[]).map(x=>x.conversation_id);
  if(!ids.length){say('chatList','Your inbox is empty. Use Find people to start a chat.');say('unreadBadge','');return}
- const {data:conversations,error:convError}=await sb.from('conversations').select('id,title,created_at').in('id',ids).order('created_at',{ascending:false});
+ const {data:conversations,error:convError}=await sb.from('conversations').select('id,title,kind,created_at').in('id',ids).order('created_at',{ascending:false});
  if(convError){say('chatList','Could not load conversations: '+convError.message);return}
- const {data:otherMembers}=await sb.from('conversation_members').select('conversation_id,user_id').in('conversation_id',ids).neq('user_id',user.id);
- const otherIds=[...new Set((otherMembers||[]).map(x=>x.user_id))];
- const {data:otherProfiles}=otherIds.length?await sb.from('profiles').select('id,display_name,nickname').in('id',otherIds):{data:[]};
- const profileById=new Map((otherProfiles||[]).map(p=>[p.id,p]));
- const contactByConversation=new Map((otherMembers||[]).map(m=>{const p=profileById.get(m.user_id);return [m.conversation_id,p?(p.display_name||'RATEL WAVES user')+(p.nickname?' · @'+p.nickname:''):'Direct conversation']}));
  const {data:receipts}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
  const unreadIds=(receipts||[]).map(x=>x.message_id);let counts={};
  if(unreadIds.length){const {data:msgs}=await sb.from('messages').select('id,conversation_id').in('id',unreadIds);(msgs||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1)}
  const total=Object.values(counts).reduce((a,b)=>a+b,0);say('unreadBadge',total?'('+total+')':'');
  $('chatList').innerHTML='';
  for(const c of conversations||[]){
+  let displayTitle=c.title||'';
+  if(c.kind==='group'&&!displayTitle)displayTitle='Group conversation';
+  if(c.kind!=='group'){
+   const {data:participants}=await sb.rpc('get_conversation_participants',{p_conversation_id:c.id});
+   const other=(participants||[]).find(p=>p.user_id!==user.id);
+   displayTitle=other?(other.nickname?'@'+other.nickname:(other.display_name||other.ratel_id||'RATEL WAVES user')):(displayTitle||'RATEL WAVES user');
+  }
   const row=document.createElement('button');row.className='btn alt';row.style='display:block;width:100%;text-align:left;margin:5px 0';
-  row.textContent=(c.title||contactByConversation.get(c.id)||'Direct conversation')+(counts[c.id]?' · '+counts[c.id]+' unread':'');
-  row.onclick=()=>openConversation(c.id,c.title||'Direct conversation');$('chatList').append(row);
+  row.textContent=displayTitle+(c.kind==='group'?' 👥':'')+(counts[c.id]?' · '+counts[c.id]+' unread':'');
+  row.onclick=()=>openConversation(c.id,displayTitle);$('chatList').append(row);
  }
 }
 async function refreshUnread(){
@@ -147,7 +198,10 @@ async function refreshUnread(){
  if(messages?.[0]){const m=messages[0];const {data:p}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();showNotice('You have '+receipts.length+' unread message(s)'+(p?.display_name?' · latest from '+p.display_name:''),()=>openConversation(m.conversation_id,p?.display_name||'New message'))}
 }
 async function openConversation(id,title){
- currentConversation=id;say('chatTitle',title);receiptMap.clear();
+ currentConversation=id;say('chatTitle',title);receiptMap.clear();addSelected.clear();$('addPeopleResults').innerHTML='';show('addPeoplePanel',false);$('participantList').innerHTML='';
+ const {data:participants}=await sb.rpc('get_conversation_participants',{p_conversation_id:id});
+ (participants||[]).forEach(p=>{const chip=document.createElement('span');chip.className='member-chip';chip.textContent=(p.user_id===user.id?'You':(p.display_name||'Ratel user'))+(p.nickname?' · @'+p.nickname:'');$('participantList').append(chip)});
+ const isGroup=(participants||[]).length>2;$('addPeopleToggle').classList.toggle('hidden',!isGroup && title==='Choose a conversation');
  if(chatChannel)sb.removeChannel(chatChannel);if(receiptChannel)sb.removeChannel(receiptChannel);
  const {data:messages,error}=await sb.from('messages').select('*').eq('conversation_id',id).order('created_at',{ascending:true});
  if(error){say('chatStatus','Could not load messages: '+error.message);return}
@@ -205,9 +259,7 @@ async function pollInbox(){
  if(!user)return;
  try{
   await loadInbox();
-  const {data:pending}=await sb.from('message_receipts').select('message_id,delivered_at').eq('user_id',user.id).is('read_at',null);
-  const notDelivered=(pending||[]).filter(x=>!x.delivered_at).map(x=>x.message_id);
-  if(notDelivered.length){const {error:deliveryError}=await sb.from('message_receipts').update({delivered_at:new Date().toISOString()}).eq('user_id',user.id).in('message_id',notDelivered);if(deliveryError)console.warn('Delivery receipt update failed',deliveryError)}
+  const {data:pending}=await sb.from('message_receipts').select('message_id').eq('user_id',user.id).is('read_at',null);
   const fresh=(pending||[]).map(x=>x.message_id).filter(id=>!notifiedUnreadIds.has(id));
   if(fresh.length){fresh.forEach(id=>notifiedUnreadIds.add(id));const {data:latest}=await sb.from('messages').select('id,conversation_id,sender_id,body').in('id',fresh).order('created_at',{ascending:false}).limit(1);if(latest?.[0]){const m=latest[0];const {data:sender}=await sb.from('profiles').select('display_name').eq('id',m.sender_id).maybeSingle();const who=sender?.display_name||'Someone';showNotice('New message from '+who+': '+(m.body||'Open your inbox'),()=>openConversation(m.conversation_id,who));notify('RATEL WAVES · '+who,m.body||'You have a new message',()=>openConversation(m.conversation_id,who));}}
 
@@ -233,98 +285,97 @@ async function showIncomingCall(call){
  accept.onclick=async()=>{tab('calls');activeCallId=call.id;await sb.from('call_sessions').update({status:'active',started_at:new Date().toISOString()}).eq('id',call.id);try{await setupPeer(call.id,false,call.call_type==='video')}catch(e){say('callStatus','Could not answer: '+e.message)}};
  decline.onclick=async()=>{await sb.from('call_sessions').update({status:'rejected'}).eq('id',call.id);box.remove()};
 }
+async function loadConferenceGroups(){
+ const select=$('conferenceGroup');if(!select||!user)return;
+ select.innerHTML='<option value="">Select a group conversation</option>';
+ const {data:members}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+ const ids=(members||[]).map(x=>x.conversation_id);if(!ids.length)return;
+ const {data:groups}=await sb.from('conversations').select('id,title,kind').in('id',ids).eq('kind','group').order('created_at',{ascending:false});
+ (groups||[]).forEach(g=>{const o=document.createElement('option');o.value=g.id;o.textContent=g.title||'Group conversation';select.append(o)});
+}
+async function startConference(video){
+ const conversationId=$('conferenceGroup').value;if(!conversationId){say('conferenceStatus','Select a group conversation first.');return}
+ const {data:members,error}=await sb.rpc('get_conversation_participants',{p_conversation_id:conversationId});
+ if(error){say('conferenceStatus','Could not load group members: '+error.message);return}
+ const targets=(members||[]).map(m=>m.user_id).filter(id=>id!==user.id);
+ if(targets.length<2){say('conferenceStatus','A conference needs at least two other group members.');return}
+ say('conferenceStatus','Inviting '+targets.length+' group members…');
+ let created=0;
+ for(const targetId of targets){
+  const {data:call,error:callError}=await sb.from('call_sessions').insert({conversation_id:conversationId,caller_id:user.id,callee_id:targetId,call_type:video?'video':'voice',status:'ringing'}).select().single();
+  if(callError){console.warn('Conference invite failed',callError);continue}
+  try{await setupPeer(call.id,true,video);created++}catch(e){console.warn('Conference peer setup failed',e);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id)}
+ }
+ say('conferenceStatus',created+' conference invitation(s) sent. Keep this screen open while participants join.');
+ say('callStatus',(video?'Video':'Audio')+' conference started · '+created+' invite(s) sent.');
+ tab('calls');
+}
+$('audioConference').onclick=()=>startConference(false);
+$('videoConference').onclick=()=>startConference(true);
 async function loadCallHistory(){
- const host=$('callHistory');if(!host||!user)return;
- host.textContent='Loading call history…';
- const {data:calls,error}=await sb.from('call_sessions').select('id,caller_id,callee_id,call_type,status,created_at,started_at,ended_at').or('caller_id.eq.'+user.id+',callee_id.eq.'+user.id).order('created_at',{ascending:false}).limit(20);
- if(error){host.textContent='Could not load call history: '+error.message;return}
- if(!calls?.length){host.textContent='No calls yet. Your recent calls will appear here.';return}
- const ids=[...new Set(calls.flatMap(c=>[c.caller_id,c.callee_id]).filter(Boolean).filter(id=>id!==user.id))];
- const {data:people}=ids.length?await sb.from('profiles').select('id,display_name,nickname').in('id',ids):{data:[]};
- const names=new Map((people||[]).map(p=>[p.id,(p.display_name||'RATEL user')+(p.nickname?' · @'+p.nickname:'')]));
- host.innerHTML='';
- calls.forEach(c=>{
-  const outgoing=c.caller_id===user.id,otherId=outgoing?c.callee_id:c.caller_id;
-  const row=document.createElement('div');row.className='row';
-  const info=document.createElement('span');const title=document.createElement('b');
-  title.textContent=(outgoing?'Outgoing · ':'Incoming · ')+(c.call_type==='video'?'Video':'Voice')+' call';
-  const sub=document.createElement('small');const when=new Date(c.created_at).toLocaleString();
-  sub.textContent=(names.get(otherId)||'Unknown contact')+' · '+c.status+' · '+when;
-  info.append(title,document.createElement('br'),sub);row.append(info);
-  if(otherId){const btn=document.createElement('button');btn.className='btn alt';btn.textContent='Call back';btn.onclick=()=>{const person=(people||[]).find(p=>p.id===otherId);$('callSearch').value=person?.nickname?'@'+person.nickname:(person?.display_name||'');if($('callSearch').value)startCall(c.call_type==='video')};row.append(btn)}
-  host.append(row);
- });
+ const target=$('callHistoryList');if(!target||!user)return;
+ target.textContent='Loading call history…';
+ const {data:calls,error}=await sb.from('call_sessions').select('*').or('caller_id.eq.'+user.id+',callee_id.eq.'+user.id).order('created_at',{ascending:false}).limit(50);
+ if(error){target.textContent='Could not load call history: '+error.message;return}
+ if(!calls?.length){target.textContent='No calls yet. Your recent calls will appear here.';return}
+ const ids=[...new Set(calls.map(c=>c.caller_id===user.id?c.callee_id:c.caller_id).filter(Boolean))];
+ const {data:people}=ids.length?await sb.from('profiles').select('id,display_name,nickname,phone_e164,ratel_id').in('id',ids):{data:[]};
+ const byId=new Map((people||[]).map(p=>[p.id,p]));target.innerHTML='';
+ for(const call of calls){
+  const otherId=call.caller_id===user.id?call.callee_id:call.caller_id;const person=byId.get(otherId);
+  const name=person?.nickname?'@'+person.nickname:(person?.display_name||person?.ratel_id||'RATEL WAVES user');const direction=call.caller_id===user.id?'Outgoing':'Incoming';
+  const when=new Date(call.created_at).toLocaleString();const status=call.status==='missed'?'Missed':call.status==='rejected'?'Declined':call.status==='failed'?'Failed':call.status==='ended'?'Ended':call.status==='active'?'Connected':call.status;
+  const row=document.createElement('div');row.className='row';row.style.alignItems='flex-start';
+  const detail=document.createElement('div');const title=document.createElement('b');title.textContent=(call.call_type==='video'?'Video':'Voice')+' · '+name;
+  const sub=document.createElement('small');sub.textContent=direction+' · '+status+' · '+when+(person?.nickname?' · @'+person.nickname:'');
+  detail.append(title,document.createElement('br'),sub);
+  const actions=document.createElement('div');actions.style='display:flex;gap:5px;flex-wrap:wrap';
+  if(person){const callBtn=document.createElement('button');callBtn.className='btn';callBtn.textContent='Call back';callBtn.onclick=()=>{tab('calls');$('callSearch').value=person.nickname||person.display_name||person.ratel_id;say('callStatus','Ready to call '+name+'. Choose voice or video.');$('calls').scrollIntoView({behavior:'smooth',block:'start'})};actions.append(callBtn);
+   const msgBtn=document.createElement('button');msgBtn.className='btn alt';msgBtn.textContent='Message';msgBtn.onclick=()=>openDirect(person);actions.append(msgBtn)}
+  row.append(detail,actions);target.append(row);
+ }
 }
-$('refreshCalls').onclick=loadCallHistory;
-async function loadIceConfiguration(){
- const fallback=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}];
- try{
-  const {data,error}=await sb.functions.invoke('rtc-ice-config',{body:{}});
-  if(error)throw error;
-  const servers=Array.isArray(data?.iceServers)&&data.iceServers.length?data.iceServers:fallback;
-  window.ratelTurnConfigured=!!data?.turnConfigured;
-  return servers;
- }catch(error){console.warn('TURN configuration unavailable',error);window.ratelTurnConfigured=false;return fallback}
-}
+$('refreshCallHistory').onclick=loadCallHistory;
 async function setupPeer(callId,isCaller,video){
- remoteIceQueue=[];const iceServers=await loadIceConfiguration();pc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all'});
- pc.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
- pc.ontrack=async e=>{
-  let stream=e.streams?.[0];
-  if(!stream){stream=$('remoteVideo').srcObject||new MediaStream();if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track)}
-  $('remoteVideo').srcObject=stream;
-  try{await $('remoteVideo').play()}catch(playError){console.warn('Remote video autoplay blocked',playError)}
-  say('callStatus','Remote '+(e.track.kind==='video'?'video':'audio')+' track received');
+ const peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ peerConnections.set(callId,peer);if(!activeCallId)activeCallId=callId;
+ peer.onicecandidate=async e=>{if(e.candidate)await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'ice',payload:e.candidate.toJSON()})};
+ peer.ontrack=e=>{
+  let media=remoteMedia.get(callId);
+  if(!media){media=document.createElement('video');media.autoplay=true;media.playsInline=true;media.dataset.callId=callId;$('remoteVideos').append(media);remoteMedia.set(callId,media)}
+  media.srcObject=e.streams[0];
+  say('callStatus','Media connected · '+peerConnections.size+' participant connection(s)');
  };
- pc.oniceconnectionstatechange=()=>{
-  if(!pc)return;
-  const state=pc.iceConnectionState;
-  if(state==='checking')say('callStatus','Finding a route between both phones…');
-  if(state==='connected'||state==='completed')say('callStatus','Secure media path connected');
-  if(state==='failed')say('callStatus',window.ratelTurnConfigured?'Media route failed. Check TURN server reachability and UDP/TCP ports.':'Mobile network blocked the direct media route. TURN credentials still need to be configured.');
-  if(state==='disconnected')say('callStatus','Media route interrupted. Trying to reconnect…');
- };
- pc.onconnectionstatechange=()=>{if(!pc)return;if(pc.connectionState==='connected')say('callStatus','Call connected');if(pc.connectionState==='failed')say('callStatus',window.ratelTurnConfigured?'Call connection failed. Checking relay availability…':'Call connection failed. A TURN relay must be configured for some mobile networks.');if(pc.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
- localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});
- $('localVideo').srcObject=localStream;localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
- setCallControls(true,!!video);
- if(signalChannel)sb.removeChannel(signalChannel);
- if(signalPollHandle)clearInterval(signalPollHandle);lastSignalId=0;processedSignalIds.clear();
- signalChannel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
- signalPollHandle=setInterval(()=>pollCallSignals(callId),900);
+ peer.onconnectionstatechange=()=>{if(peer.connectionState==='connected')say('callStatus','Call connected · '+peerConnections.size+' participant connection(s)');if(peer.connectionState==='failed')say('callStatus','Connection failed. The free STUN-only setup may not connect on every mobile network.');if(peer.connectionState==='disconnected')say('callStatus','Call connection interrupted…')};
+ if(!localStream){localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:!!video});$('localVideo').srcObject=localStream}
+ localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
+ const channel=sb.channel('signals-'+callId).on('postgres_changes',{event:'INSERT',schema:'public',table:'rtc_signals',filter:'call_id=eq.'+callId},async payload=>processSignal(payload.new)).subscribe();
+ signalChannels.set(callId,channel);
  if(isCaller){
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  const offer=await peer.createOffer();await peer.setLocalDescription(offer);
   const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'offer',payload:offer});
   if(error)throw new Error(error.message);
-  say('callStatus','Calling… waiting for the other person to answer.');
+  say('callStatus','Calling… waiting for participants to answer.');
  }else{
-  const {data:signals,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('id');
+  const {data:signals,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at');
   if(error)throw new Error(error.message);
-  for(const s of signals||[]){lastSignalId=Math.max(lastSignalId,Number(s.id)||0);processedSignalIds.add(String(s.id))}
   const offer=(signals||[]).find(s=>s.signal_type==='offer'&&s.sender_id!==user.id);
   if(!offer)throw new Error('Call invitation not found. Please ask the caller to call again.');
-  await pc.setRemoteDescription(offer.payload);await flushRemoteIce();
-  for(const s of signals||[])if(s.signal_type==='ice'&&s.sender_id!==user.id&&s.payload){try{await pc.addIceCandidate(s.payload)}catch(e){console.warn(e)}}
-  const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+  await peer.setRemoteDescription(offer.payload);
+  for(const s of signals||[])if(s.signal_type==='ice'&&s.sender_id!==user.id&&s.payload){try{await peer.addIceCandidate(s.payload)}catch(e){console.warn(e)}}
+  const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
   const {error:answerError}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'answer',payload:answer});
   if(answerError)throw new Error(answerError.message);
   say('callStatus','Answer sent. Connecting…');
  }
 }
 async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
-async function pollCallSignals(callId){
- if(!pc||activeCallId!==callId)return;
- const {data,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).gt('id',lastSignalId).order('id');
- if(error){console.warn('Call signalling fallback failed',error);return}
- for(const signal of data||[]){lastSignalId=Math.max(lastSignalId,Number(signal.id)||0);await processSignal(signal)}
-}
 async function processSignal(s){
- if(!pc||s.sender_id===user.id||processedSignalIds.has(String(s.id)))return;
- processedSignalIds.add(String(s.id));lastSignalId=Math.max(lastSignalId,Number(s.id)||0);
+ const peer=peerConnections.get(s.call_id);if(!peer||s.sender_id===user.id)return;
  try{
-  if(s.signal_type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(s.payload);await flushRemoteIce();}
-  else if(s.signal_type==='ice'&&s.payload){if(pc.remoteDescription)await pc.addIceCandidate(s.payload);else remoteIceQueue.push(s.payload)}
-  else if(s.signal_type==='hangup')await finishCall(false);
+  if(s.signal_type==='answer'&&peer.signalingState==='have-local-offer')await peer.setRemoteDescription(s.payload);
+  else if(s.signal_type==='ice'&&s.payload){try{await peer.addIceCandidate(s.payload)}catch(e){console.warn('ICE candidate rejected',e)}}
+  else if(s.signal_type==='hangup')await finishCall(false,s.call_id);
  }catch(e){console.warn('Signal handling failed',e);say('callStatus','Call setup error: '+e.message)}
 }
 async function startCall(video){
@@ -340,45 +391,20 @@ async function startCall(video){
  try{await setupPeer(call.id,true,video)}catch(e){say('callStatus','Call could not start: '+e.message);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id);await finishCall(false)}
 }
 $('voice').onclick=()=>startCall(false);$('videoCall').onclick=()=>startCall(true);
-async function finishCall(sendSignal=true){
- const id=activeCallId;if(sendSignal&&id)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
- if(pc){pc.close();pc=null}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
- $('localVideo').srcObject=null;$('remoteVideo').srcObject=null;setCallControls(false);cameraFacingMode='user';$('localVideo').style.transform='scaleX(-1)';
- if(signalPollHandle){clearInterval(signalPollHandle);signalPollHandle=null}if(signalChannel){sb.removeChannel(signalChannel);signalChannel=null}
- if(id)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
- activeCallId=null;say('callStatus','Call ended.');loadCallHistory();
+async function finishCall(sendSignal=true,onlyCallId=null){
+ const ids=onlyCallId?[onlyCallId]:[...peerConnections.keys()];
+ for(const id of ids){
+  if(sendSignal)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
+  const peer=peerConnections.get(id);if(peer){peer.close();peerConnections.delete(id)}
+  const channel=signalChannels.get(id);if(channel){sb.removeChannel(channel);signalChannels.delete(id)}
+  const media=remoteMedia.get(id);if(media){media.srcObject=null;media.remove();remoteMedia.delete(id)}
+  await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
+ }
+ if(!peerConnections.size){if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}$('localVideo').srcObject=null;activeCallId=null}
+ else activeCallId=peerConnections.keys().next().value;
+ say('callStatus',peerConnections.size?'Conference continues with '+peerConnections.size+' participant(s).':'Call ended.');
+ loadCallHistory();
 }
-function setCallControls(enabled,hasVideo=false){
- $('muteAudio').disabled=!enabled;$('toggleCamera').disabled=!enabled||!hasVideo;$('switchCamera').disabled=!enabled||!hasVideo;
- $('muteAudio').textContent='Mute microphone';$('toggleCamera').textContent='Turn camera off';
-}
-$('muteAudio').onclick=()=>{
- if(!localStream)return;
- const track=localStream.getAudioTracks()[0];if(!track)return;
- track.enabled=!track.enabled;$('muteAudio').textContent=track.enabled?'Mute microphone':'Unmute microphone';
- say('callStatus',track.enabled?'Microphone on':'Microphone muted');
-};
-$('toggleCamera').onclick=()=>{
- if(!localStream)return;
- const track=localStream.getVideoTracks()[0];if(!track)return;
- track.enabled=!track.enabled;$('toggleCamera').textContent=track.enabled?'Turn camera off':'Turn camera on';
- say('callStatus',track.enabled?'Camera on':'Camera off');
-};
-$('switchCamera').onclick=async()=>{
- if(!localStream||!pc)return;
- const oldTrack=localStream.getVideoTracks()[0];if(!oldTrack)return;
- const nextMode=cameraFacingMode==='user'?'environment':'user';
- try{
-  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextMode}},audio:false});
-  const nextTrack=stream.getVideoTracks()[0];const sender=pc.getSenders().find(x=>x.track?.kind==='video');
-  if(!sender)throw new Error('Video sender is unavailable.');
-  await sender.replaceTrack(nextTrack);
-  localStream.removeTrack(oldTrack);oldTrack.stop();localStream.addTrack(nextTrack);
-  $('localVideo').srcObject=localStream;cameraFacingMode=nextMode;
-  $('localVideo').style.transform=nextMode==='user'?'scaleX(-1)':'none';
-  say('callStatus',nextMode==='user'?'Front camera active':'Rear camera active');
- }catch(e){say('callStatus','Could not switch camera: '+e.message)}
-};
 $('hangup').onclick=()=>finishCall(true);
 boot().catch(e=>say('authmsg','Application error: '+e.message));
 </script>
