@@ -376,7 +376,7 @@ async function setupPeer(callId,isCaller,video,isConference=false){
  }
 }
 async function flushRemoteIce(){if(!pc||!pc.remoteDescription)return;for(const candidate of remoteIceQueue.splice(0)){try{await pc.addIceCandidate(candidate)}catch(e){console.warn('Queued ICE candidate rejected',e)}}}
-async function pollCallSignals(){if(!user)return;for(const callId of peerConnections.keys()){try{const {data,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at',{ascending:true}).limit(100);if(error)continue;for(const signal of data||[])if(signal.sender_id!==user.id&&!seenSignalIds.has(signal.id))await processSignal(signal)}catch(e){console.warn('Call signal polling failed',e)}}}
+async function pollCallSignals(){if(!user)return;for(const callId of [...peerConnections.keys()]){try{const {data:session}=await sb.from('call_sessions').select('status,caller_id,created_at').eq('id',callId).maybeSingle();if(!session)continue;const age=Date.now()-new Date(session.created_at).getTime();if(session.status==='ringing'&&age>45000){await sb.from('call_sessions').update({status:'missed'}).eq('id',callId).eq('status','ringing');say('callStatus','No answer. The call was marked as missed.');await finishCall(false,callId,false);continue}if(['rejected','missed','failed'].includes(session.status)){say('callStatus',session.status==='rejected'?'The other person declined the call.':session.status==='missed'?'The call was not answered.':'The call could not connect.');await finishCall(false,callId,false);continue}const {data,error}=await sb.from('rtc_signals').select('*').eq('call_id',callId).order('created_at',{ascending:true}).limit(100);if(error)continue;for(const signal of data||[])if(signal.sender_id!==user.id&&!seenSignalIds.has(signal.id))await processSignal(signal)}catch(e){console.warn('Call signal polling failed',e)}}}
 async function sendConferenceUpdate(callId,peer){const meta=peerMeta.get(callId);if(!meta?.isCaller||!meta.isConference||!meta.ready||peer.signalingState!=='stable')return;try{const offer=await peer.createOffer();await peer.setLocalDescription(offer);const {error}=await sb.from('rtc_signals').insert({call_id:callId,sender_id:user.id,signal_type:'renegotiate_offer',payload:offer});if(error)throw error}catch(err){console.warn('Conference renegotiation failed',err);say('callStatus','Could not update conference media: '+err.message)}}
 async function processSignal(s){
  if(s.id&&seenSignalIds.has(s.id))return;if(s.id)seenSignalIds.add(s.id);const peer=peerConnections.get(s.call_id);if(!peer||s.sender_id===user.id)return;
@@ -402,14 +402,14 @@ async function startCall(video){
  try{await setupPeer(call.id,true,video)}catch(e){say('callStatus','Call could not start: '+e.message);await sb.from('call_sessions').update({status:'failed'}).eq('id',call.id);await finishCall(false)}
 }
 $('voice').onclick=()=>startCall(false);$('videoCall').onclick=()=>startCall(true);
-async function finishCall(sendSignal=true,onlyCallId=null){
+async function finishCall(sendSignal=true,onlyCallId=null,writeEnded=true){
  const ids=onlyCallId?[onlyCallId]:[...peerConnections.keys()];
  for(const id of ids){
   if(sendSignal)await sb.from('rtc_signals').insert({call_id:id,sender_id:user.id,signal_type:'hangup',payload:{}});
   const peer=peerConnections.get(id);if(peer){peer.close();peerConnections.delete(id)}peerMeta.delete(id);remoteStreams.delete(id);forwardedTrackIds.delete(id);
   const channel=signalChannels.get(id);if(channel){sb.removeChannel(channel);signalChannels.delete(id)}
   const media=remoteMedia.get(id);if(media){media.srcObject=null;media.remove();remoteMedia.delete(id)}
-  await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
+  if(writeEnded)await sb.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id);
  }
  if(!peerConnections.size){if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}$('localVideo').srcObject=null;$('localVideo').style.display='block';micMuted=false;cameraDisabled=false;updateMediaControls();activeCallId=null}
  else activeCallId=peerConnections.keys().next().value;
